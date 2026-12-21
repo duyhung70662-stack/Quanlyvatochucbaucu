@@ -5,7 +5,6 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>aspnet-Quanlyvatochucbaucu-4064a204-e760-494b-aee2-38bfcf03cb0e</UserSecretsId>
-    <DefaultItemExcludes>$(DefaultItemExcludes);Quanlyvatochucbaucu.Tests\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

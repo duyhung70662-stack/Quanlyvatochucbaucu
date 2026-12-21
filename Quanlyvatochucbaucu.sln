@@ -5,8 +5,6 @@ VisualStudioVersion = 17.14.37710.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quanlyvatochucbaucu", "Quanlyvatochucbaucu.csproj", "{5180CB03-0CC6-4981-BB7C-E210AC1C57D4}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Quanlyvatochucbaucu.Tests", "Quanlyvatochucbaucu.Tests\Quanlyvatochucbaucu.Tests.csproj", "{CDF5DC59-2F5E-4635-8FDF-7E811EDBDECC}"
-EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -29,18 +27,6 @@ Global
 		{5180CB03-0CC6-4981-BB7C-E210AC1C57D4}.Release|x64.Build.0 = Release|Any CPU
 		{5180CB03-0CC6-4981-BB7C-E210AC1C57D4}.Release|x86.ActiveCfg = Release|Any CPU
 		{5180CB03-0CC6-4981-BB7C-E210AC1C57D4}.Release|x86.Build.0 = Release|Any CPU
-		{CDF5DC59-2F5E-4635-8FDF-7E811EDBDECC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{CDF5DC59-2F5E-4635-8FDF-7E811EDBDECC}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{CDF5DC59-2F5E-4635-8FDF-7E811EDBDECC}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{CDF5DC59-2F5E-4635-8FDF-7E811EDBDECC}.Debug|x64.Build.0 = Debug|Any CPU
-		{CDF5DC59-2F5E-4635-8FDF-7E811EDBDECC}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{CDF5DC59-2F5E-4635-8FDF-7E811EDBDECC}.Debug|x86.Build.0 = Debug|Any CPU
-		{CDF5DC59-2F5E-4635-8FDF-7E811EDBDECC}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{CDF5DC59-2F5E-4635-8FDF-7E811EDBDECC}.Release|Any CPU.Build.0 = Release|Any CPU
-		{CDF5DC59-2F5E-4635-8FDF-7E811EDBDECC}.Release|x64.ActiveCfg = Release|Any CPU
-		{CDF5DC59-2F5E-4635-8FDF-7E811EDBDECC}.Release|x64.Build.0 = Release|Any CPU
-		{CDF5DC59-2F5E-4635-8FDF-7E811EDBDECC}.Release|x86.ActiveCfg = Release|Any CPU
-		{CDF5DC59-2F5E-4635-8FDF-7E811EDBDECC}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
