@@ -1,0 +1,483 @@
+@model Quanlyvatochucbaucu.Models.ViewModels.DashboardViewModel
+@using Quanlyvatochucbaucu.Models
+@{
+    ViewData["Title"] = "Cổng Thông Tin Bầu Cử Trực Tuyến";
+}
+
+<!-- Thông báo nhắc nhở cho tài khoản có quyền bỏ phiếu (Admin không bỏ phiếu) -->
+@if (User.Identity != null && User.Identity.IsAuthenticated && !User.IsInRole("Admin"))
+{
+    if (!Model.IsCurrentUserActive)
+    {
+        <div class="alert alert-danger border-0 shadow-sm rounded-3 mb-4 d-flex align-items-center gap-3">
+            <i class="bi bi-lock-fill fs-3"></i>
+            <div>
+                <strong>Tài khoản của bạn đang bị khóa.</strong> Liên hệ Ban Tổ chức để được hỗ trợ.
+            </div>
+        </div>
+    }
+    else if (!Model.IsCurrentUserVerified)
+    {
+        <div class="alert alert-warning border-0 shadow-sm rounded-3 mb-4 d-flex align-items-center gap-3">
+            <i class="bi bi-hourglass-split fs-3 text-warning"></i>
+            <div>
+                <h6 class="fw-bold mb-0">Tài khoản cử tri đang CHỜ DUYỆT danh tính</h6>
+                <span class="small text-muted">Bạn đã đăng nhập thành công, nhưng cần Quản trị viên xác minh số CCCD trước khi có thể bấm nút bỏ phiếu.</span>
+            </div>
+        </div>
+    }
+    else if (Model.UnvotedActiveReminders.Any())
+    {
+        var hasUrgent = Model.UnvotedActiveReminders.Any(r => r.IsUrgent);
+        <div class="alert @(hasUrgent ? "alert-danger" : "alert-primary") border-0 shadow-sm rounded-4 mb-4 p-3">
+            <div class="d-flex align-items-start gap-3">
+                <span class="p-2 rounded-circle @(hasUrgent ? "bg-danger text-white" : "bg-primary text-white")">
+                    <i class="bi @(hasUrgent ? "bi-alarm-fill" : "bi-bell-fill") fs-4"></i>
+                </span>
+                <div class="flex-grow-1">
+                    <h6 class="fw-bold mb-2">
+                        @(hasUrgent ? "⚠️ Cảnh báo: Có kỳ bầu cử sắp hết thời gian bỏ phiếu!" : "📢 Nhắc nhở: Bạn có kỳ bầu cử đang diễn ra chưa bỏ phiếu")
+                    </h6>
+                    <div class="d-flex flex-column gap-2">
+                        @foreach (var item in Model.UnvotedActiveReminders)
+                        {
+                            var hrs = (int)item.TimeRemaining.TotalHours;
+                            var mins = item.TimeRemaining.Minutes;
+                            <div class="d-flex flex-wrap justify-content-between align-items-center bg-white bg-opacity-75 rounded-3 px-3 py-2 gap-2">
+                                <div>
+                                    <span class="fw-semibold text-dark">@item.Title</span>
+                                    @if (item.IsUrgent)
+                                    {
+                                        <span class="badge bg-danger ms-2">
+                                            <i class="bi bi-clock-history me-1"></i>Sắp hết giờ: còn @(hrs > 0 ? $"{hrs} giờ {mins} phút" : $"{mins} phút")
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-info-subtle text-primary border ms-2">
+                                            Hết hạn: @item.EndDate.ToString("dd/MM/yyyy HH:mm")
+                                        </span>
+                                    }
+                                </div>
+                                <a asp-controller="Elections" asp-action="Details" asp-route-id="@item.ElectionId"
+                                   class="btn btn-sm @(item.IsUrgent ? "btn-danger" : "btn-primary") fw-semibold">
+                                    <i class="bi bi-check2-circle me-1"></i> Bỏ phiếu ngay
+                                </a>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+<!-- Hero Section -->
+<div class="p-4 p-md-5 mb-4 text-white rounded-4 shadow-sm position-relative overflow-hidden d-flex align-items-center"
+     style="background: linear-gradient(90deg, rgba(6, 20, 52, 0.88) 0%, rgba(10, 30, 72, 0.68) 55%, rgba(10, 30, 72, 0.18) 100%), url('/images/hero-ballot-bg.jpg') right center / cover no-repeat; min-height: 320px;">
+    <div class="row align-items-center w-100">
+        <div class="col-lg-7">
+            <span class="badge bg-light text-primary px-3 py-2 rounded-pill fw-semibold mb-3 shadow-sm">
+                <i class="bi bi-shield-lock-fill me-1"></i> Hệ thống Bầu cử &amp; Trưng cầu Minh bạch
+            </span>
+            <h1 class="display-5 fw-bold mb-3" style="text-shadow: 0 2px 10px rgba(0,0,0,0.45);">Quản Lý &amp; Tổ Chức Bầu Cử Điện Tử</h1>
+            <p class="fs-5 opacity-90 mb-4" style="text-shadow: 0 1px 6px rgba(0,0,0,0.45);">
+                Nền tảng bầu cử số an toàn, minh bạch theo tiêu chuẩn <strong>Bỏ phiếu ẩn danh (Secret Ballot)</strong>. 
+                Đảm bảo mỗi cử tri chỉ bỏ phiếu 1 lần và danh tính lá phiếu được giữ bí mật tuyệt đối.
+            </p>
+            <div class="d-flex flex-wrap gap-3">
+                <a asp-controller="Elections" asp-action="Index" class="btn btn-warning btn-lg fw-semibold px-4 text-dark shadow-sm">
+                    <i class="bi bi-box-seam me-2"></i> Xem các Kỳ bầu cử
+                </a>
+                <a asp-controller="Candidates" asp-action="Index" class="btn btn-outline-light btn-lg px-4">
+                    <i class="bi bi-people me-2"></i> Danh sách Ứng viên
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Statistics Bar -->
+<div class="row g-3 mb-5">
+    <div class="col-md-3 col-6">
+        <div class="card kpi-card border-0 shadow-sm rounded-4 bg-white p-3 h-100 border-start border-4 border-primary">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-medium mb-1">Tổng số Kỳ bầu cử</div>
+                    <h2 class="fw-bold mb-0 text-dark">@Model.TotalElections</h2>
+                </div>
+                <div class="kpi-icon-circle bg-primary bg-opacity-10 text-primary">
+                    <i class="bi bi-collection"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card kpi-card border-0 shadow-sm rounded-4 bg-white p-3 h-100 border-start border-4 border-success">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-medium mb-1">Kỳ đang diễn ra</div>
+                    <h2 class="fw-bold mb-0 text-success">@Model.ActiveElectionsCount</h2>
+                </div>
+                <div class="kpi-icon-circle bg-success bg-opacity-10 text-success">
+                    <i class="bi bi-lightning-charge-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card kpi-card border-0 shadow-sm rounded-4 bg-white p-3 h-100 border-start border-4 border-info">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-medium mb-1">Ứng cử viên</div>
+                    <h2 class="fw-bold mb-0 text-dark">@Model.TotalCandidates</h2>
+                </div>
+                <div class="kpi-icon-circle bg-info bg-opacity-10 text-info">
+                    <i class="bi bi-people-fill"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-6">
+        <div class="card kpi-card border-0 shadow-sm rounded-4 bg-white p-3 h-100 border-start border-4 border-warning">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-medium mb-1">Lượt cử tri đã bầu</div>
+                    <h2 id="kpi-total-turnout" class="fw-bold mb-0 text-dark">@Model.TotalVoterTurnout</h2>
+                </div>
+                <div class="kpi-icon-circle bg-warning bg-opacity-15 text-warning">
+                    <i class="bi bi-check2-circle"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Real-time Live Leaderboard cho cuộc bầu cử lớn / nổi bật -->
+@if (Model.FeaturedElection != null && Model.FeaturedLeaderboard.Any())
+{
+    var isFeaturedLive = Model.FeaturedElection.IsVotingOpen;
+    <div class="card border-0 shadow-sm rounded-4 bg-white mb-5 overflow-hidden" id="home-live-board" data-featured-election-id="@Model.FeaturedElection.Id">
+        <div class="card-header bg-white py-3 px-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    @if (isFeaturedLive)
+                    {
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle d-inline-flex align-items-center gap-1">
+                            <span class="live-dot"></span> BỎ PHIẾU REAL-TIME
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-dark text-white">KẾT QUẢ CUỘC BẦU CỬ</span>
+                    }
+                    <span class="text-muted small">Tổng số phiếu: <strong id="featured-total-votes">@Model.FeaturedTotalVotes</strong></span>
+                </div>
+                <h4 class="fw-bold mb-0 text-dark">
+                    <i class="bi bi-trophy-fill text-warning me-2"></i>Dẫn Đầu: @Model.FeaturedElection.Title
+                </h4>
+            </div>
+            <a asp-controller="Elections" asp-action="Details" asp-route-id="@Model.FeaturedElection.Id" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-graph-up-arrow me-1"></i> Xem chi tiết &amp; Biểu đồ
+            </a>
+        </div>
+        <div class="card-body p-4">
+            <div id="featured-leaderboard-list" class="d-flex flex-column gap-3">
+                @{
+                    int rank = 1;
+                }
+                @foreach (var c in Model.FeaturedLeaderboard.Take(5))
+                {
+                    var rankBadge = rank switch
+                    {
+                        1 => "bg-warning text-dark",
+                        2 => "bg-secondary text-white",
+                        3 => "bg-danger-subtle text-danger border",
+                        _ => "bg-light text-dark border"
+                    };
+                    <div class="p-3 rounded-3 bg-light border">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                            <div class="d-flex align-items-center gap-3">
+                                <span class="badge @rankBadge rounded-pill px-2 py-1 fw-bold">
+                                    @(rank == 1 && c.VoteCount > 0 ? "🏆 Top 1" : $"Hạng #{rank}")
+                                </span>
+                                <img src="@(string.IsNullOrEmpty(c.AvatarUrl) ? "/images/default-avatar.svg" : c.AvatarUrl)"
+                                     onerror="this.onerror=null;this.src='/images/default-avatar.svg';"
+                                     alt="@c.FullName"
+                                     class="rounded-circle object-fit-cover bg-white border"
+                                     style="width: 44px; height: 44px;" />
+                                <div>
+                                    <div class="fw-bold text-dark">@c.FullName <span class="text-muted fw-normal small">(#@c.DisplayOrder)</span></div>
+                                    <div class="small text-muted">@(string.IsNullOrEmpty(c.Organization) ? "Đại biểu tự do" : c.Organization)</div>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <span class="fs-5 fw-bold text-primary">@c.VoteCount</span>
+                                <span class="small text-muted">phiếu (@c.Percentage%)</span>
+                            </div>
+                        </div>
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar @(rank == 1 ? "bg-warning" : "bg-primary")" role="progressbar"
+                                 style="width: @c.Percentage.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                        </div>
+                    </div>
+                    rank++;
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Active Elections Section -->
+<div class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold mb-1"><i class="bi bi-fire text-danger me-2"></i>Kỳ Bầu Cử Đang Diễn Ra</h3>
+            <p class="text-muted small mb-0">Cử tri vui lòng xem danh sách ứng viên và thực hiện quyền bầu cử hợp lệ.</p>
+        </div>
+        <a asp-controller="Elections" asp-action="Index" class="btn btn-outline-primary btn-sm">
+            Xem tất cả <i class="bi bi-arrow-right"></i>
+        </a>
+    </div>
+
+    @if (!Model.ActiveElections.Any())
+    {
+        <div class="alert alert-info border-0 shadow-sm">
+            Hiện tại không có kỳ bầu cử nào đang diễn ra.
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var election in Model.ActiveElections)
+            {
+                <div class="col-lg-6">
+                    <div class="card h-100 card-custom border-0 shadow-sm">
+                        <div class="card-body p-4">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div class="d-flex align-items-center gap-1 flex-wrap">
+                                    @if (election.IsPrivate)
+                                    {
+                                        <span class="badge bg-dark text-warning px-2 py-1">
+                                            <i class="bi bi-shield-lock-fill me-1"></i>Private
+                                        </span>
+                                    }
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                                        <i class="bi bi-circle-fill me-1 small"></i> Đang diễn ra
+                                    </span>
+                                </div>
+                                <small class="text-muted">
+                                    <i class="bi bi-clock me-1"></i> Đến @election.EndDate.ToString("dd/MM/yyyy HH:mm")
+                                </small>
+                            </div>
+                            <h4 class="card-title fw-bold text-dark mt-2 mb-2">
+                                <a asp-controller="Elections" asp-action="Details" asp-route-id="@election.Id" class="text-decoration-none text-dark">
+                                    @election.Title
+                                </a>
+                            </h4>
+                            <p class="card-text text-muted line-clamp-2 small mb-3">
+                                @(string.IsNullOrEmpty(election.Description) ? "Chưa có mô tả chi tiết." : election.Description)
+                            </p>
+                            <div class="d-flex flex-wrap gap-3 py-2 border-top border-bottom my-3">
+                                <div class="small">
+                                    <i class="bi bi-person-badge text-primary me-1"></i>
+                                    <strong>@election.Candidates.Count</strong> ứng cử viên
+                                </div>
+                                <div class="small">
+                                    <i class="bi bi-check2-all text-success me-1"></i>
+                                    <strong data-election-turnout="@election.Id">@election.VoterTurnouts.Count</strong> cử tri đã bầu
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center pt-1">
+                                <a asp-controller="Elections" asp-action="Details" asp-route-id="@election.Id" class="btn btn-primary btn-sm px-3">
+                                    <i class="bi bi-eye me-1"></i> Xem chi tiết &amp; Bỏ phiếu
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<!-- Upcoming Elections Section -->
+<div class="mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold mb-1"><i class="bi bi-calendar-event text-primary me-2"></i>Kỳ Bầu Cử Sắp Diễn Ra</h3>
+            <p class="text-muted small mb-0">Các kỳ bầu cử đã lên lịch và sẽ tự động mở hòm phiếu khi đến giờ.</p>
+        </div>
+    </div>
+
+    @if (!Model.UpcomingElections.Any())
+    {
+        <div class="card border-0 shadow-sm rounded-3 bg-white p-4 text-center text-muted small">
+            <i class="bi bi-calendar2-x fs-4 d-block mb-1"></i>
+            Hiện chưa có kỳ bầu cử nào sắp mở trong thời gian tới.
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var election in Model.UpcomingElections)
+            {
+                <div class="col-md-6">
+                    <div class="card h-100 card-custom border-0 shadow-sm bg-white">
+                        <div class="card-body p-4">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="badge bg-secondary-subtle text-secondary border px-2 py-1">
+                                    <i class="bi bi-clock me-1"></i> Chưa bắt đầu
+                                </span>
+                                <small class="text-primary fw-semibold">
+                                    Mở lúc: @election.StartDate.ToString("dd/MM/yyyy HH:mm")
+                                </small>
+                            </div>
+                            <h5 class="fw-bold text-dark mt-2 mb-2">
+                                <a asp-controller="Elections" asp-action="Details" asp-route-id="@election.Id" class="text-decoration-none text-dark">
+                                    @election.Title
+                                </a>
+                            </h5>
+                            <p class="text-muted small line-clamp-2 mb-3">
+                                @(string.IsNullOrEmpty(election.Description) ? "Chưa có mô tả chi tiết." : election.Description)
+                            </p>
+                            <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                                <span class="small text-muted">
+                                    <i class="bi bi-people me-1"></i><strong>@election.Candidates.Count</strong> ứng cử viên
+                                </span>
+                                <a asp-controller="Elections" asp-action="Details" asp-route-id="@election.Id" class="btn btn-outline-primary btn-sm">
+                                    Xem ứng viên
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<!-- Quy trình Bỏ phiếu Kín 3 Bước -->
+<div class="card border-0 shadow-sm rounded-4 bg-white p-4 p-md-5 mb-4">
+    <div class="text-center mb-4">
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2 mb-2 fw-semibold">
+            <i class="bi bi-shield-check me-1"></i> Minh Bạch • Khách Quan • Ẩn Danh
+        </span>
+        <h3 class="fw-bold text-dark mb-1">Quy Trình Bỏ Phiếu Kín 3 Bước</h3>
+        <p class="text-muted small mb-0">Mọi lá phiếu đều được tách rời hoàn toàn khỏi danh tính cử tri ngay tại thời điểm ghi nhận.</p>
+    </div>
+    <div class="row g-4">
+        <div class="col-md-4">
+            <div class="p-4 rounded-4 bg-light border h-100">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="step-number-badge bg-primary text-white shadow-sm">01</span>
+                    <i class="bi bi-person-vcard fs-2 text-primary opacity-75"></i>
+                </div>
+                <h5 class="fw-bold text-dark mb-2">Xác Minh Danh Tính</h5>
+                <p class="small text-muted mb-0">
+                    Đăng ký 1 tài khoản duy nhất theo CCCD/Email. Với phòng phiếu nội bộ (Private), nhập thêm Mật khẩu phòng phiếu (Passcode) để mở khóa.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-4 rounded-4 bg-light border h-100">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="step-number-badge bg-info text-white shadow-sm">02</span>
+                    <i class="bi bi-columns-gap fs-2 text-info opacity-75"></i>
+                </div>
+                <h5 class="fw-bold text-dark mb-2">Tìm Hiểu &amp; So Sánh AI</h5>
+                <p class="small text-muted mb-0">
+                    Đọc tóm tắt trung lập bằng AI (lưu sẵn độ trễ = 0), chọn bất kỳ 2 ứng cử viên để đối chiếu song song Học vấn, Kinh nghiệm và Định hướng.
+                </p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="p-4 rounded-4 bg-light border h-100">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="step-number-badge bg-success text-white shadow-sm">03</span>
+                    <i class="bi bi-qr-code-scan fs-2 text-success opacity-75"></i>
+                </div>
+                <h5 class="fw-bold text-dark mb-2">Bỏ Phiếu Kín &amp; Nhận QR</h5>
+                <p class="small text-muted mb-0">
+                    Xác nhận lá phiếu vào hòm phiếu ẩn danh (Secret Ballot), nhận ngay Biên nhận điện tử kèm mã QR và theo dõi kết quả kiểm phiếu Real-time.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            if (typeof signalR === "undefined") return;
+
+            const connection = new signalR.HubConnectionBuilder()
+                .withUrl("/electionHub")
+                .withAutomaticReconnect()
+                .build();
+
+            function escapeHtml(text) {
+                const div = document.createElement("div");
+                div.textContent = text || "";
+                return div.innerHTML;
+            }
+
+            connection.on("ReceiveDashboardTurnoutUpdate", function (data) {
+                const kpiEl = document.getElementById("kpi-total-turnout");
+                if (kpiEl && typeof data.globalTurnout === "number") {
+                    kpiEl.textContent = data.globalTurnout;
+                }
+
+                document.querySelectorAll(`[data-election-turnout="${data.electionId}"]`).forEach(el => {
+                    el.textContent = data.electionTurnout;
+                });
+
+                const board = document.getElementById("home-live-board");
+                if (board && parseInt(board.getAttribute("data-featured-election-id"), 10) === data.electionId) {
+                    const totalVotesEl = document.getElementById("featured-total-votes");
+                    if (totalVotesEl) totalVotesEl.textContent = data.totalVotes;
+
+                    const listEl = document.getElementById("featured-leaderboard-list");
+                    if (listEl && Array.isArray(data.leaderboard)) {
+                        listEl.innerHTML = data.leaderboard.slice(0, 5).map((c, idx) => {
+                            const rank = idx + 1;
+                            const rankBadge = rank === 1
+                                ? "bg-warning text-dark"
+                                : rank === 2 ? "bg-secondary text-white"
+                                : rank === 3 ? "bg-danger-subtle text-danger border"
+                                : "bg-light text-dark border";
+                            const rankLabel = (rank === 1 && c.voteCount > 0) ? "🏆 Top 1" : `Hạng #${rank}`;
+                            const barClass = rank === 1 ? "bg-warning" : "bg-primary";
+                            return `
+                                <div class="p-3 rounded-3 bg-light border">
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                        <div class="d-flex align-items-center gap-3">
+                                            <span class="badge ${rankBadge} rounded-pill px-2 py-1 fw-bold">${rankLabel}</span>
+                                            <img src="${escapeHtml(c.avatarUrl || '/images/default-avatar.svg')}"
+                                                 onerror="this.onerror=null;this.src='/images/default-avatar.svg';"
+                                                 alt="${escapeHtml(c.fullName)}"
+                                                 class="rounded-circle object-fit-cover bg-white border"
+                                                 style="width: 44px; height: 44px;" />
+                                            <div>
+                                                <div class="fw-bold text-dark">${escapeHtml(c.fullName)} <span class="text-muted fw-normal small">(#${c.displayOrder})</span></div>
+                                                <div class="small text-muted">${escapeHtml(c.organization || 'Đại biểu tự do')}</div>
+                                            </div>
+                                        </div>
+                                        <div class="text-end">
+                                            <span class="fs-5 fw-bold text-primary">${c.voteCount}</span>
+                                            <span class="small text-muted">phiếu (${c.percentage}%)</span>
+                                        </div>
+                                    </div>
+                                    <div class="progress" style="height: 8px;">
+                                        <div class="progress-bar ${barClass}" role="progressbar" style="width: ${c.percentage}%"></div>
+                                    </div>
+                                </div>`;
+                        }).join("");
+                    }
+                }
+            });
+
+            connection.start().catch(() => { });
+        })();
+    </script>
+}

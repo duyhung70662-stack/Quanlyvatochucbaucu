@@ -1,0 +1,137 @@
+@model Quanlyvatochucbaucu.Models.ViewModels.LoginViewModel
+
+@{
+    ViewData["Title"] = "Đăng Nhập Hệ Thống";
+}
+
+<div class="row justify-content-center my-4">
+    <div class="col-xl-10 col-lg-11">
+        <div class="card border-0 shadow-lg rounded-4 overflow-hidden bg-white">
+            <div class="row g-0">
+                <!-- Left Branding Panel -->
+                <div class="col-lg-5 auth-split-brand text-white p-4 p-md-5 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white bg-opacity-15 border border-white border-opacity-25 small fw-semibold mb-4">
+                            <i class="bi bi-shield-lock-fill text-warning"></i> Vote Portal • Bảo mật đa lớp
+                        </div>
+                        <h2 class="fw-bold mb-3 lh-sm">Cổng Bầu Cử Điện Tử Minh Bạch &amp; An Toàn</h2>
+                        <p class="small opacity-90 mb-4">
+                            Đăng nhập bằng tài khoản đã xác minh để tham gia các kỳ bầu cử công khai hoặc phòng phiếu kín nội bộ (Private Election).
+                        </p>
+
+                        <div class="d-flex flex-column gap-3 small">
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="p-2 rounded-3 bg-white bg-opacity-15"><i class="bi bi-incognito fs-5 text-warning"></i></span>
+                                <div>
+                                    <div class="fw-semibold">Bỏ phiếu ẩn danh (Secret Ballot)</div>
+                                    <div class="opacity-75">Tách rời hoàn toàn danh tính cử tri và lá phiếu bầu.</div>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="p-2 rounded-3 bg-white bg-opacity-15"><i class="bi bi-key-fill fs-5 text-info"></i></span>
+                                <div>
+                                    <div class="fw-semibold">Phòng phiếu Private + Passcode</div>
+                                    <div class="opacity-75">Cô lập cử tri theo đơn vị và yêu cầu mật khẩu phòng.</div>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="p-2 rounded-3 bg-white bg-opacity-15"><i class="bi bi-stars fs-5 text-warning"></i></span>
+                                <div>
+                                    <div class="fw-semibold">Trợ lý AI Trung lập</div>
+                                    <div class="opacity-75">Tóm tắt và đối chiếu khách quan hồ sơ ứng cử viên.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 mt-4 border-top border-white border-opacity-25 small opacity-75">
+                        <i class="bi bi-patch-check-fill me-1 text-warning"></i> Mỗi cử tri chỉ được bỏ 1 phiếu duy nhất cho mỗi kỳ bầu cử.
+                    </div>
+                </div>
+
+                <!-- Right Login Form -->
+                <div class="col-lg-7 p-4 p-md-5 d-flex flex-column justify-content-center">
+                    <div class="mb-4">
+                        <h3 class="fw-bold text-dark mb-1">Chào mừng trở lại!</h3>
+                        <p class="text-muted small mb-0">Nhập Email hoặc tên tài khoản và mật khẩu để truy cập hệ thống.</p>
+                    </div>
+
+                    <form asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl" method="post">
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+
+                        <div class="mb-3">
+                            <label asp-for="UserNameOrEmail" class="form-label fw-semibold small text-dark"></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light text-muted"><i class="bi bi-envelope"></i></span>
+                                <input asp-for="UserNameOrEmail" class="form-control" placeholder="Email (ví dụ: admin@voting.local hoặc voter1@voting.local)" autofocus />
+                            </div>
+                            <span asp-validation-for="UserNameOrEmail" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Password" class="form-label fw-semibold small text-dark"></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light text-muted"><i class="bi bi-key"></i></span>
+                                <input asp-for="Password" id="loginPassword" class="form-control" placeholder="Nhập mật khẩu của bạn" />
+                                <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="loginPassword" title="Hiện/Ẩn mật khẩu">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            </div>
+                            <span asp-validation-for="Password" class="text-danger small"></span>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <div class="form-check">
+                                <input asp-for="RememberMe" class="form-check-input" />
+                                <label asp-for="RememberMe" class="form-check-label small text-muted"></label>
+                            </div>
+                            <a asp-action="Register" asp-route-returnUrl="@Model.ReturnUrl" class="small text-primary fw-semibold text-decoration-none">
+                                Đăng ký tài khoản mới
+                            </a>
+                        </div>
+
+                        <div class="d-grid mb-3">
+                            <button type="submit" class="btn btn-primary btn-lg fw-semibold shadow-sm fs-6">
+                                <i class="bi bi-box-arrow-in-right me-1"></i> Đăng Nhập Hệ Thống
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Thu gọn khối 1-Click Login để giao diện chuyên nghiệp nhưng vẫn tiện demo -->
+                    <div class="mt-3 pt-3 border-top">
+                        <button class="btn btn-light btn-sm border w-100 d-flex justify-content-between align-items-center fw-semibold text-secondary"
+                                type="button" data-bs-toggle="collapse" data-bs-target="#quickLoginCollapse" aria-expanded="false" aria-controls="quickLoginCollapse">
+                            <span><i class="bi bi-lightning-charge-fill text-warning me-1"></i> Tài khoản demo nhanh (1-Click Login)</span>
+                            <i class="bi bi-chevron-down small"></i>
+                        </button>
+                        <div class="collapse mt-2" id="quickLoginCollapse">
+                            <div class="p-3 rounded-3 bg-light border d-grid gap-2">
+                                <a asp-action="QuickLogin" asp-route-role="admin" asp-route-returnUrl="@Model.ReturnUrl" class="btn btn-outline-danger btn-sm text-start d-flex justify-content-between align-items-center">
+                                    <span><i class="bi bi-person-fill-gear me-1"></i> <strong>Admin:</strong> admin@voting.local</span>
+                                    <span class="badge bg-danger">Vào ngay</span>
+                                </a>
+                                <a asp-action="QuickLogin" asp-route-role="organizer" asp-route-returnUrl="@Model.ReturnUrl" class="btn btn-outline-primary btn-sm text-start d-flex justify-content-between align-items-center">
+                                    <span><i class="bi bi-award me-1"></i> <strong>Organizer:</strong> organizer@voting.local</span>
+                                    <span class="badge bg-primary">Vào ngay</span>
+                                </a>
+                                <a asp-action="QuickLogin" asp-route-role="voter1" asp-route-returnUrl="@Model.ReturnUrl" class="btn btn-outline-success btn-sm text-start d-flex justify-content-between align-items-center">
+                                    <span><i class="bi bi-person-check me-1"></i> <strong>Cử tri 1 (Lớp CNTT-K21):</strong> voter1@voting.local</span>
+                                    <span class="badge bg-success">Vào ngay</span>
+                                </a>
+                                <a asp-action="QuickLogin" asp-route-role="voter2" asp-route-returnUrl="@Model.ReturnUrl" class="btn btn-outline-secondary btn-sm text-start d-flex justify-content-between align-items-center">
+                                    <span><i class="bi bi-person me-1"></i> <strong>Cử tri 2 (Lớp khác):</strong> voter2@voting.local</span>
+                                    <span class="badge bg-secondary">Vào ngay</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <script>window.initPasswordToggles();</script>
+}

@@ -1,0 +1,1293 @@
+@model Quanlyvatochucbaucu.Models.Election
+@using Quanlyvatochucbaucu.Models
+@using Quanlyvatochucbaucu.Models.ViewModels
+@using System.Text.Json
+
+@{
+    ViewData["Title"] = Model.Title;
+    bool hasVoted = ViewBag.HasVoted ?? false;
+    string? receiptCode = ViewBag.ReceiptCode as string;
+    bool isUserVerified = ViewBag.IsUserVerified ?? false;
+    bool isUserActive = ViewBag.IsUserActive ?? false;
+    bool isEligibleForThisElection = ViewBag.IsEligibleForThisElection ?? false;
+    bool isOwnerOrganizer = ViewBag.IsOwnerOrganizer ?? false;
+    bool hideLiveResults = ViewBag.HideLiveResults ?? false;
+    bool hasAnyVotesCast = Model.VoterTurnouts.Any() || Model.AnonymousVotes.Any();
+    var effectiveStatus = Model.EffectiveStatus;
+    bool isVotingOpen = Model.IsVotingOpen;
+    bool isCandidateLocked = Model.IsCandidateLocked;
+    var voteCounts = ViewBag.VoteCounts as Dictionary<int, int>;
+    int totalVotes = ViewBag.TotalVotes ?? 0;
+    var leaderboard = ViewBag.Leaderboard as List<CandidateStandingItem> ?? new List<CandidateStandingItem>();
+    int maxVotes = leaderboard.Any() ? leaderboard.Max(x => x.VoteCount) : 0;
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <!-- 5-Step Election Lifecycle Stepper (cho Admin & Organizer) -->
+        @if (User.IsInRole("Admin") || isOwnerOrganizer)
+        {
+            int activeStage = 1;
+            bool isRejected = Model.ApprovalStatus == ElectionApprovalStatus.Rejected;
+            if (isRejected)
+            {
+                activeStage = 2;
+            }
+            else if (Model.ApprovalStatus == ElectionApprovalStatus.Draft)
+            {
+                activeStage = 1;
+            }
+            else if (Model.ApprovalStatus == ElectionApprovalStatus.PendingApproval)
+            {
+                activeStage = 2;
+            }
+            else if (Model.ApprovalStatus == ElectionApprovalStatus.Approved)
+            {
+                activeStage = effectiveStatus switch
+                {
+                    ElectionStatus.Closed => 5,
+                    ElectionStatus.Active or ElectionStatus.Paused => 4,
+                    _ => 3
+                };
+            }
+
+            string GetStepClass(int stepNum)
+            {
+                if (isRejected && stepNum == 2) return "rejected";
+                if (stepNum < activeStage) return "completed";
+                if (stepNum == activeStage) return (stepNum == 5 ? "completed" : "current");
+                return "";
+            }
+
+            <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+                <div class="card-body py-3 px-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="small fw-bold text-uppercase text-secondary">
+                            <i class="bi bi-diagram-3-fill text-primary me-1"></i>Tiến trình vòng đời cuộc bầu cử
+                        </span>
+                        <span class="badge @(Model.IsPrivate ? "bg-dark text-warning" : "bg-primary-subtle text-primary")">
+                            @(Model.IsPrivate ? "Phòng phiếu Private" : "Bầu cử Công khai")
+                        </span>
+                    </div>
+                    <div class="lifecycle-stepper">
+                        <div class="lifecycle-step @GetStepClass(1)">
+                            <div class="lifecycle-step-circle">
+                                @if (activeStage > 1) { <i class="bi bi-check-lg"></i> } else { <span>1</span> }
+                            </div>
+                            <div class="lifecycle-step-label">Thiết lập<br /><span class="fw-normal opacity-75">Draft</span></div>
+                        </div>
+                        <div class="lifecycle-step @GetStepClass(2)">
+                            <div class="lifecycle-step-circle">
+                                @if (isRejected) { <i class="bi bi-x-lg"></i> }
+                                else if (activeStage > 2) { <i class="bi bi-check-lg"></i> }
+                                else { <span>2</span> }
+                            </div>
+                            <div class="lifecycle-step-label">@(isRejected ? "Bị từ chối" : "Chờ duyệt")<br /><span class="fw-normal opacity-75">@(isRejected ? "Rejected" : "Pending")</span></div>
+                        </div>
+                        <div class="lifecycle-step @GetStepClass(3)">
+                            <div class="lifecycle-step-circle">
+                                @if (activeStage > 3) { <i class="bi bi-check-lg"></i> } else { <span>3</span> }
+                            </div>
+                            <div class="lifecycle-step-label">Đã duyệt<br /><span class="fw-normal opacity-75">Approved</span></div>
+                        </div>
+                        <div class="lifecycle-step @GetStepClass(4)">
+                            <div class="lifecycle-step-circle">
+                                @if (activeStage > 4) { <i class="bi bi-check-lg"></i> } else { <span>4</span> }
+                            </div>
+                            <div class="lifecycle-step-label">Mở phiếu<br /><span class="fw-normal opacity-75">Active</span></div>
+                        </div>
+                        <div class="lifecycle-step @GetStepClass(5)">
+                            <div class="lifecycle-step-circle">
+                                @if (activeStage >= 5) { <i class="bi bi-check-lg"></i> } else { <span>5</span> }
+                            </div>
+                            <div class="lifecycle-step-label">Kết thúc<br /><span class="fw-normal opacity-75">Closed</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Admin Moderation Panel when PendingApproval -->
+        @if (User.IsInRole("Admin") && Model.ApprovalStatus == ElectionApprovalStatus.PendingApproval)
+        {
+            <div class="card border border-warning border-2 shadow-sm rounded-4 mb-4 bg-warning bg-opacity-10">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                        <div>
+                            <span class="badge bg-warning text-dark mb-2"><i class="bi bi-hourglass-split me-1"></i>YÊU CẦU PHÊ DUYỆT MỚI</span>
+                            <h5 class="fw-bold text-dark mb-1">Kiểm Duyệt Cuộc Bầu Cử</h5>
+                            <p class="small text-secondary mb-2">
+                                Người tổ chức: <strong>@(Model.Organizer?.FullName ?? Model.CreatedBy)</strong> •
+                                Ứng viên: <strong>@Model.Candidates.Count</strong> •
+                                @(Model.IsPrivate ? $"Cử tri Private: {Model.AllowedVoters.Count}" : "Công khai")
+                            </p>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <form asp-action="ApproveElection" method="post" class="d-inline"
+                                  data-confirm="Xác nhận PHÊ DUYỆT cuộc bầu cử này? Hệ thống sẽ tự động kích hoạt theo thời gian đã đặt."
+                                  data-confirm-title="Phê duyệt cuộc bầu cử"
+                                  data-confirm-btn="Duyệt ngay"
+                                  data-confirm-variant="success">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@Model.Id" />
+                                <button type="submit" class="btn btn-success fw-semibold shadow-sm">
+                                    <i class="bi bi-check-circle-fill me-1"></i> Duyệt (Approved)
+                                </button>
+                            </form>
+                            <button type="button" class="btn btn-danger fw-semibold shadow-sm" data-bs-toggle="modal" data-bs-target="#rejectElectionModal">
+                                <i class="bi bi-x-circle-fill me-1"></i> Từ chối (Rejected)
+                            </button>
+                        </div>
+                    </div>
+                    @if (Model.Candidates.Any())
+                    {
+                        <div class="mt-3 pt-3 border-top border-warning-subtle">
+                            <div class="small fw-semibold text-dark mb-2">
+                                <i class="bi bi-check2-square text-primary me-1"></i> Đối chiếu Tiểu sử gốc &amp; Tóm tắt AI trước khi duyệt:
+                            </div>
+                            <div class="table-responsive bg-white rounded-3 border">
+                                <table class="table table-sm table-bordered mb-0 align-top small">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th style="width: 18%;">Ứng viên</th>
+                                            <th style="width: 44%;">Tiểu sử gốc (Biography)</th>
+                                            <th style="width: 38%;">Tóm tắt AI (AiSummary)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var cand in Model.Candidates.OrderBy(c => c.DisplayOrder))
+                                        {
+                                            <tr>
+                                                <td class="fw-semibold">#@cand.DisplayOrder @cand.FullName</td>
+                                                <td style="white-space: pre-line;">@(string.IsNullOrWhiteSpace(cand.Biography) ? "— Chưa nhập —" : cand.Biography)</td>
+                                                <td style="white-space: pre-line;">@(string.IsNullOrWhiteSpace(cand.AiSummary) ? "— Chưa tạo tóm tắt AI —" : cand.AiSummary)</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <!-- Organizer Setup / Workflow Banner -->
+        @if (isOwnerOrganizer)
+        {
+            if (Model.ApprovalStatus == ElectionApprovalStatus.Rejected)
+            {
+                <div class="alert alert-danger border-0 shadow-sm rounded-4 mb-4">
+                    <h6 class="fw-bold mb-1"><i class="bi bi-x-octagon-fill me-2"></i>Cuộc bầu cử đã bị Admin từ chối</h6>
+                    <p class="small mb-2"><strong>Lý do từ chối:</strong> @Model.RejectionReason</p>
+                    <span class="small">Bạn có thể chỉnh sửa lại thông tin, ứng viên hoặc danh sách cử tri rồi gửi phê duyệt lại.</span>
+                </div>
+            }
+            else if (Model.ApprovalStatus == ElectionApprovalStatus.PendingApproval)
+            {
+                <div class="alert alert-warning border-0 shadow-sm rounded-4 mb-4">
+                    <h6 class="fw-bold mb-1"><i class="bi bi-lock-fill me-2"></i>Đang chờ Admin phê duyệt (PendingApproval)</h6>
+                    <span class="small">Hệ thống đã tạm khóa quyền chỉnh sửa cuộc bầu cử, ứng cử viên và danh sách cử tri trong thời gian chờ kiểm duyệt.</span>
+                </div>
+            }
+            else if (Model.ApprovalStatus == ElectionApprovalStatus.Draft)
+            {
+                <div class="card border border-primary-subtle bg-primary bg-opacity-10 rounded-4 shadow-sm mb-4">
+                    <div class="card-body p-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div>
+                            <h6 class="fw-bold text-primary mb-1"><i class="bi bi-sliders me-1"></i>Đang ở bước Thiết Lập Phòng Phiếu (Draft)</h6>
+                            <span class="small text-secondary">
+                                Hoàn thành thêm ứng viên (@Model.Candidates.Count)@(Model.IsPrivate ? $" & nạp cử tri ({Model.AllowedVoters.Count})" : ""), sau đó gửi Admin duyệt.
+                            </span>
+                        </div>
+                        <form asp-action="SubmitForApproval" method="post"
+                              data-confirm="Sau khi gửi duyệt, bạn sẽ KHÔNG thể chỉnh sửa thông tin, ứng viên hoặc danh sách cử tri cho đến khi Admin phản hồi. Tiếp tục?"
+                              data-confirm-title="Gửi Admin phê duyệt"
+                              data-confirm-btn="Gửi phê duyệt"
+                              data-confirm-variant="primary">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <button type="submit" class="btn btn-primary fw-semibold shadow-sm">
+                                <i class="bi bi-send-check-fill me-1"></i> Gửi Admin Phê Duyệt
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            }
+        }
+
+        <!-- Election Main Info Card -->
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-body p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                    @{
+                        string badgeClass = effectiveStatus switch
+                        {
+                            ElectionStatus.Active => "bg-success text-white",
+                            ElectionStatus.Draft => "bg-secondary text-white",
+                            ElectionStatus.Paused => "bg-warning text-dark",
+                            ElectionStatus.Closed => "bg-dark text-white",
+                            _ => "bg-info text-dark"
+                        };
+                        string statusText = effectiveStatus switch
+                        {
+                            ElectionStatus.Active => "Đang diễn ra",
+                            ElectionStatus.Draft => "Chưa bắt đầu",
+                            ElectionStatus.Paused => "Tạm dừng",
+                            ElectionStatus.Closed => "Đã kết thúc",
+                            _ => effectiveStatus.ToString()
+                        };
+                        string approvalText = Model.ApprovalStatus switch
+                        {
+                            ElectionApprovalStatus.Draft => "Bản nháp",
+                            ElectionApprovalStatus.PendingApproval => "Chờ Admin duyệt",
+                            ElectionApprovalStatus.Approved => "Đã duyệt",
+                            ElectionApprovalStatus.Rejected => "Bị từ chối",
+                            _ => ""
+                        };
+                    }
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        @if (Model.IsPrivate)
+                        {
+                            <span class="badge bg-dark text-warning px-3 py-2 fs-6">
+                                <i class="bi bi-shield-lock-fill me-1"></i> Private
+                            </span>
+                        }
+                        <span id="election-status-badge" class="badge @badgeClass px-3 py-2 fs-6">@statusText</span>
+                        @if (User.IsInRole("Admin") || isOwnerOrganizer)
+                        {
+                            <span class="badge bg-light text-dark border px-2 py-2">@approvalText</span>
+                        }
+                        @if (effectiveStatus == ElectionStatus.Active)
+                        {
+                            <span id="countdown-wrapper" class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 fs-6">
+                                <i class="bi bi-hourglass-split me-1"></i> Còn lại: <span id="countdown-timer">--:--:--</span>
+                            </span>
+                        }
+                        else if (effectiveStatus == ElectionStatus.Draft && Model.ApprovalStatus == ElectionApprovalStatus.Approved)
+                        {
+                            <span id="countdown-wrapper" class="badge bg-info-subtle text-primary border border-primary-subtle px-3 py-2 fs-6">
+                                <i class="bi bi-clock me-1"></i> Mở sau: <span id="countdown-timer">--:--:--</span>
+                            </span>
+                        }
+                    </div>
+                    <span class="text-muted small">
+                        <i class="bi bi-clock me-1"></i> Khởi tạo: @Quanlyvatochucbaucu.Services.VietnamTime.ToVietnamTime(Model.CreatedAt).ToString("dd/MM/yyyy HH:mm") (UTC+7)
+                    </span>
+                </div>
+
+                <h2 class="fw-bold text-dark mb-3">@Model.Title</h2>
+
+                <p class="lead text-secondary fs-6 mb-4" style="white-space: pre-line;">
+                    @(string.IsNullOrEmpty(Model.Description) ? "Chưa có thông tin mô tả chi tiết." : Model.Description)
+                </p>
+
+                <!-- Alert Banner about Lifecycle / Voting Status -->
+                <div id="voting-expired-banner" class="alert alert-dark d-none align-items-center gap-3 border-0 shadow-sm" role="alert">
+                    <i class="bi bi-lock-fill fs-2"></i>
+                    <div>
+                        <h6 class="fw-bold mb-0">Đã hết thời gian bỏ phiếu!</h6>
+                        <span class="small">Chức năng bỏ phiếu đã được khóa tự động theo giờ hệ thống.</span>
+                    </div>
+                </div>
+
+                @if (effectiveStatus == ElectionStatus.Closed)
+                {
+                    <div class="alert alert-dark d-flex align-items-center gap-3 border-0 shadow-sm" role="alert">
+                        <i class="bi bi-lock-fill fs-2"></i>
+                        <div>
+                            <h6 class="fw-bold mb-0">Kỳ bầu cử đã kết thúc — Hòm phiếu đã khóa</h6>
+                            <span class="small">Hết hạn lúc @Model.EndDate.ToString("dd/MM/yyyy HH:mm"). Tổng cộng <strong>@totalVotes</strong> lá phiếu ẩn danh đã được ghi nhận.</span>
+                        </div>
+                    </div>
+                }
+                else if (effectiveStatus == ElectionStatus.Draft && Model.ApprovalStatus == ElectionApprovalStatus.Approved)
+                {
+                    <div class="alert alert-secondary d-flex align-items-center gap-3 border-0 shadow-sm" role="alert">
+                        <i class="bi bi-calendar-event fs-2"></i>
+                        <div>
+                            <h6 class="fw-bold mb-0">Kỳ bầu cử chưa bắt đầu</h6>
+                            <span class="small">Hòm phiếu sẽ tự động mở vào lúc <strong>@Model.StartDate.ToString("dd/MM/yyyy HH:mm")</strong>. Hiện tại chức năng bỏ phiếu đang tạm khóa.</span>
+                        </div>
+                    </div>
+                }
+                else if (effectiveStatus == ElectionStatus.Paused)
+                {
+                    <div class="alert alert-warning d-flex align-items-center gap-3 border-0 shadow-sm" role="alert">
+                        <i class="bi bi-pause-circle-fill fs-2"></i>
+                        <div>
+                            <h6 class="fw-bold mb-0">Kỳ bầu cử đang tạm dừng</h6>
+                            <span class="small">Ban Quản trị đã tạm hoãn kỳ bầu cử này. Chức năng bỏ phiếu hiện đang khóa.</span>
+                        </div>
+                    </div>
+                }
+
+                <!-- Status alert & Digital Receipt Ticket for current logged in user -->
+                @if (User.Identity != null && User.Identity.IsAuthenticated)
+                {
+                    if (hasVoted)
+                    {
+                        <div class="card border border-success-subtle bg-success bg-opacity-10 rounded-4 shadow-sm overflow-hidden">
+                            <div class="card-body p-4">
+                                <div class="d-flex flex-column flex-md-row align-items-center justify-content-between gap-4">
+                                    <div class="flex-grow-1">
+                                        <div class="d-flex align-items-center gap-2 text-success mb-2">
+                                            <i class="bi bi-patch-check-fill fs-3"></i>
+                                            <h5 class="fw-bold mb-0">Biên Nhận Đã Bỏ Phiếu Thành Công</h5>
+                                        </div>
+                                        <p class="small text-secondary mb-3">
+                                            Lá phiếu của bạn đã được đưa vào hòm phiếu ẩn danh theo chuẩn Secret Ballot (không lưu danh tính lựa chọn).
+                                        </p>
+                                        @if (!string.IsNullOrEmpty(receiptCode))
+                                        {
+                                            <div class="d-flex flex-wrap align-items-center gap-2 bg-white p-2 px-3 rounded-3 border">
+                                                <span class="small text-muted">Mã biên nhận:</span>
+                                                <code id="receiptCodeText" class="fw-bold text-dark fs-6">@receiptCode</code>
+                                                <div class="ms-auto d-flex gap-1">
+                                                    <button type="button" id="copyReceiptBtn" class="btn btn-outline-primary btn-sm">
+                                                        <i class="bi bi-clipboard me-1"></i> Sao chép mã
+                                                    </button>
+                                                    <a asp-action="VerifyReceipt" asp-route-code="@receiptCode" class="btn btn-success btn-sm">
+                                                        <i class="bi bi-patch-check me-1"></i> Kiểm chứng
+                                                    </a>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(receiptCode))
+                                    {
+                                        <div class="text-center bg-white p-2 rounded-3 border shadow-sm">
+                                            <div id="receiptQrCode"></div>
+                                            <small class="text-muted d-block mt-1" style="font-size: 0.7rem;">QR Biên nhận</small>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    else if (!isEligibleForThisElection)
+                    {
+                        if (User.IsInRole("Admin"))
+                        {
+                            <div class="alert alert-info d-flex align-items-center gap-3 border-0 shadow-sm" role="alert">
+                                <i class="bi bi-shield-fill-check fs-3 text-primary"></i>
+                                <div>
+                                    <h6 class="fw-bold mb-0 text-dark">Chế độ Quản trị viên (Điều hành &amp; Giám sát)</h6>
+                                    <span class="small text-muted">Tài khoản Quản trị viên chỉ có quyền kiểm duyệt và giám sát — không tham gia bỏ phiếu (trừ khi được mời trực tiếp vào danh sách Private).</span>
+                                </div>
+                            </div>
+                        }
+                        else if (isOwnerOrganizer)
+                        {
+                            <div class="alert alert-info d-flex align-items-center gap-3 border-0 shadow-sm" role="alert">
+                                <i class="bi bi-award-fill fs-3 text-primary"></i>
+                                <div>
+                                    <h6 class="fw-bold mb-0 text-dark">Chế độ Người Tổ Chức (Organizer)</h6>
+                                    <span class="small text-muted">Bạn là người tổ chức cuộc bầu cử này. Nếu bạn cũng là cử tri (ví dụ thành viên trong lớp), hãy tự thêm Email/CCCD của mình vào danh sách cử tri Private trước khi gửi duyệt.</span>
+                                </div>
+                            </div>
+                        }
+                    }
+                    else if (isVotingOpen)
+                    {
+                        if (!isUserActive)
+                        {
+                            <div class="alert alert-danger d-flex align-items-center gap-3 border-0 shadow-sm" role="alert">
+                                <i class="bi bi-person-x-fill fs-3 text-danger"></i>
+                                <div>
+                                    <h6 class="fw-bold mb-0 text-danger">Tài khoản đang bị khóa</h6>
+                                    <span class="small">Tài khoản của bạn đã bị tạm khóa nên không thể tham gia bỏ phiếu.</span>
+                                </div>
+                            </div>
+                        }
+                        else if (!isUserVerified)
+                        {
+                            <div class="alert alert-warning d-flex align-items-center gap-3 border-0 shadow-sm" role="alert">
+                                <i class="bi bi-hourglass-split fs-2 text-warning"></i>
+                                <div>
+                                    <h6 class="fw-bold mb-0 text-dark">Tài khoản đang CHỜ DUYỆT danh tính</h6>
+                                    <span class="small text-muted">Ban Tổ chức (Admin) cần kiểm tra và duyệt số CCCD của bạn trong mục <strong>Quản lý Cử tri</strong> trước khi bạn được phép bỏ phiếu.</span>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="alert alert-primary d-flex align-items-center gap-3 border-0 shadow-sm" role="alert">
+                                <i class="bi bi-check2-square fs-3 text-primary"></i>
+                                <div>
+                                    <h6 class="fw-bold mb-0 text-primary">Hòm phiếu đang mở — Bạn chưa bỏ phiếu</h6>
+                                    <span class="small text-muted">Vui lòng xem hồ sơ bên dưới và bấm <strong>"Bầu chọn ứng viên này"</strong>. Mỗi cử tri chỉ được bầu 1 lần duy nhất.</span>
+                                </div>
+                            </div>
+                        }
+                    }
+                }
+                else if (isVotingOpen && !Model.IsPrivate)
+                {
+                    <div class="alert alert-warning d-flex align-items-center justify-content-between border-0 shadow-sm">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="bi bi-box-arrow-in-right fs-4"></i>
+                            <span>Vui lòng đăng nhập tài khoản cử tri để thực hiện quyền bỏ phiếu.</span>
+                        </div>
+                        <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Details", "Elections", new { id = Model.Id })" class="btn btn-warning btn-sm fw-semibold">Đăng nhập</a>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Real-Time Leaderboard & Chart.js Results Section -->
+        @if (Model.ApprovalStatus == ElectionApprovalStatus.Approved && effectiveStatus != ElectionStatus.Draft && Model.Candidates.Any())
+        {
+            if (hideLiveResults)
+            {
+                <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white p-4">
+                    <div class="d-flex align-items-center gap-3">
+                        <span class="kpi-icon-circle bg-secondary bg-opacity-10 text-secondary">
+                            <i class="bi bi-eye-slash-fill"></i>
+                        </span>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">Kết quả chi tiết đang được niêm phong</h6>
+                            <p class="small text-muted mb-0">
+                                Kỳ bầu cử này áp dụng chế độ <strong>bảo mật kết quả tuyệt đối khi đang mở phiếu</strong>. Số phiếu từng ứng cử viên sẽ tự động mở công khai ngay khi kết thúc (@Model.EndDate.ToString("dd/MM/yyyy HH:mm")).
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white overflow-hidden">
+                    <div class="card-header bg-white py-3 px-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            @if (effectiveStatus == ElectionStatus.Active)
+                            {
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle d-inline-flex align-items-center gap-1">
+                                    <span class="live-dot"></span> REAL-TIME
+                                </span>
+                                <h5 class="fw-bold mb-0 text-dark">Bảng Xếp Hạng Dẫn Đầu Trực Tiếp</h5>
+                            }
+                            else if (effectiveStatus == ElectionStatus.Closed)
+                            {
+                                <span class="badge bg-warning text-dark"><i class="bi bi-trophy-fill me-1"></i>KẾT QUẢ CHÍNH THỨC</span>
+                                <h5 class="fw-bold mb-0 text-dark">Biểu Đồ &amp; Tổng Kết Kiểm Phiếu</h5>
+                            }
+                            else
+                            {
+                                <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-bar-chart-fill text-primary me-2"></i>Thống Kê Phiếu Hiện Tại</h5>
+                            }
+                        </div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="small text-muted">Tổng phiếu ghi nhận: <strong id="live-total-votes">@totalVotes</strong></span>
+                            @if (effectiveStatus == ElectionStatus.Closed || User.IsInRole("Admin") || isOwnerOrganizer)
+                            {
+                                <a asp-action="PrintReport" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-printer me-1"></i> Biên bản (PDF)
+                                </a>
+                                <a asp-action="ExportResultsCsv" asp-route-id="@Model.Id" class="btn btn-outline-success btn-sm">
+                                    <i class="bi bi-filetype-csv me-1"></i> Xuất CSV
+                                </a>
+                            }
+                        </div>
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="mb-4" style="position: relative; height: 260px;">
+                            <canvas id="electionResultsChart"></canvas>
+                        </div>
+
+                        <div id="live-leaderboard-list" class="d-flex flex-column gap-2">
+                            @{
+                                int rankIndex = 1;
+                            }
+                            @foreach (var item in leaderboard)
+                            {
+                                bool isLeader = item.VoteCount > 0 && item.VoteCount == maxVotes;
+                                <div class="d-flex align-items-center justify-content-between p-2 px-3 rounded-3 @(isLeader ? "bg-warning bg-opacity-10 border border-warning" : "bg-light border")">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="badge @(isLeader ? "bg-warning text-dark" : "bg-secondary") rounded-pill">#@rankIndex</span>
+                                        <span class="fw-semibold text-dark">@item.FullName</span>
+                                        @if (isLeader)
+                                        {
+                                            <span class="badge bg-warning text-dark ms-1">
+                                                🏆 @(effectiveStatus == ElectionStatus.Closed ? "Đắc cử" : "Đang dẫn đầu")
+                                            </span>
+                                        }
+                                    </div>
+                                    <div class="small fw-bold text-primary">
+                                        @item.VoteCount phiếu (@item.Percentage%)
+                                    </div>
+                                </div>
+                                rankIndex++;
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+
+        <!-- Candidate List for this Election -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <h4 class="fw-bold mb-0 text-dark">
+                <i class="bi bi-people-fill text-primary me-2"></i>Danh Sách Ứng Cử Viên (@Model.Candidates.Count)
+            </h4>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @if (Model.Candidates.Count >= 2)
+                {
+                    <button type="button" id="btnQuickCompare" class="btn btn-outline-primary btn-sm fw-semibold" disabled title="Tích chọn 2 ứng viên bất kỳ để đối chiếu bằng AI">
+                        <i class="bi bi-columns-gap me-1"></i> So sánh nhanh (<span id="compareSelectedCount">0</span>/2)
+                    </button>
+                }
+                @if (isOwnerOrganizer)
+                {
+                    if (isCandidateLocked)
+                    {
+                        <span class="badge bg-light text-danger border border-danger-subtle px-3 py-2">
+                            <i class="bi bi-lock-fill me-1"></i> Đã khóa chỉnh sửa ứng viên
+                        </span>
+                    }
+                    else
+                    {
+                        <a asp-controller="Candidates" asp-action="Create" asp-route-electionId="@Model.Id" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-plus-circle me-1"></i> Thêm Ứng Viên
+                        </a>
+                    }
+                }
+            </div>
+        </div>
+
+        @if (!Model.Candidates.Any())
+        {
+            <div class="card border-0 shadow-sm p-4 text-center rounded-3 bg-white">
+                <i class="bi bi-people text-muted fs-1 mb-2"></i>
+                <p class="text-muted mb-2">Chưa có ứng viên nào được đăng ký trong kỳ bầu cử này.</p>
+                @if (isOwnerOrganizer && !isCandidateLocked)
+                {
+                    <div>
+                        <a asp-controller="Candidates" asp-action="Create" asp-route-electionId="@Model.Id" class="btn btn-primary btn-sm">
+                            <i class="bi bi-plus"></i> Thêm ứng viên đầu tiên
+                        </a>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var candidate in Model.Candidates.OrderBy(c => c.DisplayOrder))
+                {
+                    int candidateVotes = (voteCounts != null && voteCounts.TryGetValue(candidate.Id, out var cCount)) ? cCount : 0;
+                    double percentage = (totalVotes > 0) ? Math.Round((double)candidateVotes * 100 / totalVotes, 1) : 0;
+                    bool isTopCandidate = effectiveStatus == ElectionStatus.Closed && candidateVotes > 0 && candidateVotes == maxVotes;
+                    var avatarPath = string.IsNullOrEmpty(candidate.AvatarUrl) ? "/images/default-avatar.svg" : candidate.AvatarUrl;
+
+                    <div class="col-12">
+                        <div class="card border-0 shadow-sm rounded-3 p-3 bg-white card-custom @(isTopCandidate ? "border border-2 border-warning" : "")">
+                            <div class="d-flex flex-column flex-sm-row align-items-start gap-3">
+                                <img src="@avatarPath" 
+                                     onerror="this.onerror=null;this.src='/images/default-avatar.svg';"
+                                     alt="@candidate.FullName" 
+                                     class="rounded-circle object-fit-cover shadow-sm bg-white" 
+                                     style="width: 80px; height: 80px;" />
+                                <div class="flex-grow-1 w-100">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                                        <div>
+                                            <span class="badge bg-primary-subtle text-primary me-1">#@candidate.DisplayOrder</span>
+                                            <h5 class="fw-bold mb-1 text-dark d-inline">
+                                                <a asp-controller="Candidates" asp-action="Details" asp-route-id="@candidate.Id" class="text-decoration-none text-dark">
+                                                    @candidate.FullName
+                                                </a>
+                                            </h5>
+                                            @if (isTopCandidate)
+                                            {
+                                                <span class="badge bg-warning text-dark ms-1">🏆 Đắc cử</span>
+                                            }
+                                            <div class="mt-1">
+                                                <span class="badge bg-light text-primary border small mb-2">
+                                                    <i class="bi bi-building me-1"></i> @(string.IsNullOrEmpty(candidate.Organization) ? "Đại biểu tự do" : candidate.Organization)
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex align-items-center gap-2">
+                                            @if (Model.Candidates.Count >= 2)
+                                            {
+                                                <div class="form-check mb-0">
+                                                    <input class="form-check-input compare-candidate-checkbox"
+                                                           type="checkbox"
+                                                           value="@candidate.Id"
+                                                           id="compareCandidate_@candidate.Id"
+                                                           data-candidate-label="#@candidate.DisplayOrder @candidate.FullName" />
+                                                    <label class="form-check-label small text-muted" for="compareCandidate_@candidate.Id">
+                                                        So sánh
+                                                    </label>
+                                                </div>
+                                            }
+                                            <div class="btn-group btn-group-sm">
+                                                <a asp-controller="Candidates" asp-action="Details" asp-route-id="@candidate.Id" class="btn btn-outline-primary btn-sm">
+                                                    Hồ sơ
+                                                </a>
+                                                @if (isOwnerOrganizer && !isCandidateLocked)
+                                                {
+                                                    <a asp-controller="Candidates" asp-action="Edit" asp-route-id="@candidate.Id" class="btn btn-outline-secondary btn-sm">
+                                                        Sửa
+                                                    </a>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    @if (!string.IsNullOrWhiteSpace(candidate.AiSummary))
+                                    {
+                                        <div class="p-2 px-3 rounded-3 bg-primary bg-opacity-10 border border-primary-subtle mb-2">
+                                            <div class="small fw-semibold text-primary mb-1">
+                                                <i class="bi bi-stars me-1"></i>Tóm tắt nhanh AI:
+                                            </div>
+                                            <ul class="small text-dark mb-0 ps-3" style="line-height: 1.55;">
+                                                @foreach (var line in candidate.AiSummary.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                                                {
+                                                    <li>@line.TrimStart('-', '*', '•', ' ')</li>
+                                                }
+                                            </ul>
+                                        </div>
+                                    }
+
+                                    @if (!string.IsNullOrEmpty(candidate.CampaignMessage))
+                                    {
+                                        <div class="small text-muted border-start border-3 border-primary ps-2 fst-italic mb-2">
+                                            "@candidate.CampaignMessage"
+                                        </div>
+                                    }
+
+                                    @if (!hideLiveResults && Model.ApprovalStatus == ElectionApprovalStatus.Approved && effectiveStatus != ElectionStatus.Draft)
+                                    {
+                                        <div class="mt-2 pt-2 border-top">
+                                            <div class="d-flex justify-content-between small mb-1">
+                                                <span class="fw-semibold text-dark">@(effectiveStatus == ElectionStatus.Closed ? "Kết quả kiểm phiếu:" : "Số phiếu hiện tại (Live):")</span>
+                                                <span class="fw-bold text-primary" data-candidate-vote-text="@candidate.Id">@candidateVotes phiếu (@percentage%)</span>
+                                            </div>
+                                            <div class="progress" style="height: 8px;">
+                                                <div class="progress-bar @(isTopCandidate ? "bg-warning" : "bg-primary")"
+                                                     data-candidate-vote-bar="@candidate.Id"
+                                                     role="progressbar"
+                                                     style="width: @percentage.ToString(System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                                            </div>
+                                        </div>
+                                    }
+
+                                    @if (isVotingOpen && isEligibleForThisElection && !hasVoted && isUserVerified && isUserActive)
+                                    {
+                                        <div class="mt-2 pt-2 border-top d-flex justify-content-end">
+                                            <button type="button"
+                                                    class="btn btn-success btn-sm fw-semibold px-3 vote-submit-btn open-confirm-vote-btn"
+                                                    data-candidate-id="@candidate.Id"
+                                                    data-candidate-name="@candidate.FullName"
+                                                    data-candidate-order="@candidate.DisplayOrder"
+                                                    data-candidate-org="@(string.IsNullOrEmpty(candidate.Organization) ? "Đại biểu tự do" : candidate.Organization)"
+                                                    data-candidate-avatar="@avatarPath">
+                                                <i class="bi bi-check2-circle me-1"></i> Bầu chọn ứng viên này
+                                            </button>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <!-- Sidebar: Statistics & Organizer/Admin Actions -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+            <div class="card-header bg-white py-3 border-bottom">
+                <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-info-circle me-1"></i> Thông Tin Kỳ Bầu Cử</h6>
+            </div>
+            <div class="card-body p-3">
+                <ul class="list-group list-group-flush small">
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span class="text-muted"><i class="bi bi-shield-lock me-1"></i> Phạm vi:</span>
+                        <span class="fw-semibold">@(Model.IsPrivate ? "Nội bộ (Private)" : "Công khai (Public)")</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span class="text-muted"><i class="bi bi-calendar-event me-1"></i> Bắt đầu:</span>
+                        <span class="fw-semibold">@Model.StartDate.ToString("dd/MM/yyyy HH:mm")</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span class="text-muted"><i class="bi bi-calendar-check me-1"></i> Kết thúc:</span>
+                        <span class="fw-semibold">@Model.EndDate.ToString("dd/MM/yyyy HH:mm")</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span class="text-muted"><i class="bi bi-person me-1"></i> Đơn vị tổ chức:</span>
+                        <span class="fw-semibold">@(Model.Organizer?.FullName ?? Model.CreatedBy ?? "Ban Quản trị")</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span class="text-muted"><i class="bi bi-people me-1"></i> Số lượng ứng viên:</span>
+                        <span class="fw-semibold text-primary">@Model.Candidates.Count</span>
+                    </li>
+                    @if (Model.IsPrivate && (User.IsInRole("Admin") || isOwnerOrganizer))
+                    {
+                        <li class="list-group-item d-flex justify-content-between px-0">
+                            <span class="text-muted"><i class="bi bi-person-lines-fill me-1"></i> Cử tri Private được mời:</span>
+                            <span class="fw-semibold text-dark">@Model.AllowedVoters.Count</span>
+                        </li>
+                        @if (!string.IsNullOrEmpty(Model.RoomPasscode))
+                        {
+                            <li class="list-group-item px-0">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="text-muted"><i class="bi bi-key-fill text-warning me-1"></i> Passcode phòng phiếu:</span>
+                                </div>
+                                <div class="input-group input-group-sm">
+                                    <input type="password" id="sidebarRoomPasscode" class="form-control form-control-sm font-monospace bg-light" value="@Model.RoomPasscode" readonly />
+                                    <button type="button" id="toggleSidebarPasscodeBtn" class="btn btn-outline-secondary" title="Hiện / Ẩn Passcode">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                    <button type="button" id="copySidebarPasscodeBtn" class="btn btn-outline-primary" title="Sao chép Passcode">
+                                        <i class="bi bi-clipboard"></i>
+                                    </button>
+                                </div>
+                                <script>
+                                    document.addEventListener('DOMContentLoaded', function () {
+                                        const input = document.getElementById('sidebarRoomPasscode');
+                                        const toggleBtn = document.getElementById('toggleSidebarPasscodeBtn');
+                                        const copyBtn = document.getElementById('copySidebarPasscodeBtn');
+                                        if (toggleBtn && input) {
+                                            toggleBtn.addEventListener('click', function () {
+                                                const isPwd = input.type === 'password';
+                                                input.type = isPwd ? 'text' : 'password';
+                                                const icon = toggleBtn.querySelector('i');
+                                                if (icon) {
+                                                    icon.classList.toggle('bi-eye', !isPwd);
+                                                    icon.classList.toggle('bi-eye-slash', isPwd);
+                                                }
+                                            });
+                                        }
+                                        if (copyBtn && input && navigator.clipboard) {
+                                            copyBtn.addEventListener('click', function () {
+                                                navigator.clipboard.writeText(input.value).then(function () {
+                                                    copyBtn.innerHTML = '<i class="bi bi-check2 text-success"></i>';
+                                                    setTimeout(function () { copyBtn.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 1800);
+                                                });
+                                            });
+                                        }
+                                    });
+                                </script>
+                            </li>
+                        }
+                    }
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span class="text-muted"><i class="bi bi-check2-all me-1"></i> Lượt cử tri đã bầu:</span>
+                        <span id="sidebar-turnout-count" class="fw-semibold text-success">@Model.VoterTurnouts.Count</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span class="text-muted"><i class="bi bi-lock me-1"></i> Chỉnh sửa ứng viên:</span>
+                        @if (isCandidateLocked)
+                        {
+                            <span class="badge bg-danger-subtle text-danger">Đã khóa</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success-subtle text-success">Đang mở</span>
+                        }
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        @if (isOwnerOrganizer)
+        {
+            <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h6 class="fw-bold mb-0 text-primary"><i class="bi bi-sliders me-1"></i> Điều Hành Phòng Phiếu (Organizer)</h6>
+                </div>
+                <div class="card-body p-3 d-grid gap-2">
+                    @if (Model.IsPrivate)
+                    {
+                        <a asp-action="ManageVoters" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-person-lines-fill me-1"></i>
+                            @(Model.IsEditableByOrganizer ? $"Quản lý Cử tri Private ({Model.AllowedVoters.Count})" : $"Xem DS Cử tri Private ({Model.AllowedVoters.Count})")
+                        </a>
+                    }
+                    @if (Model.IsEditableByOrganizer)
+                    {
+                        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-pencil me-1"></i> Chỉnh sửa Cuộc Bầu Cử
+                        </a>
+                        <a asp-controller="Candidates" asp-action="Create" asp-route-electionId="@Model.Id" class="btn btn-outline-success btn-sm">
+                            <i class="bi bi-person-plus me-1"></i> Thêm Ứng Cử Viên
+                        </a>
+                        <a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-outline-danger btn-sm">
+                            <i class="bi bi-trash me-1"></i> Xóa Bản Nháp
+                        </a>
+                    }
+                    @if (Model.ApprovalStatus == ElectionApprovalStatus.Approved)
+                    {
+                        <a asp-action="PrintReport" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-printer me-1"></i> Xem / In Biên Bản Kiểm Phiếu
+                        </a>
+                        <a asp-action="ExportResultsCsv" asp-route-id="@Model.Id" class="btn btn-outline-success btn-sm">
+                            <i class="bi bi-filetype-csv me-1"></i> Tải Kết Quả (.CSV / Excel)
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+        else if (User.IsInRole("Admin"))
+        {
+            <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h6 class="fw-bold mb-0 text-danger"><i class="bi bi-shield-fill me-1"></i> Giám Sát Hệ Thống (Admin)</h6>
+                </div>
+                <div class="card-body p-3 d-grid gap-2">
+                    @if (Model.ApprovalStatus == ElectionApprovalStatus.Approved && effectiveStatus != ElectionStatus.Closed)
+                    {
+                        <form asp-action="TogglePauseElection" method="post" class="d-grid"
+                              data-confirm="@(Model.Status == ElectionStatus.Paused ? "Mở lại hòm phiếu để cử tri tiếp tục bỏ phiếu?" : "Tạm dừng khẩn cấp hòm phiếu? Cử tri sẽ tạm thời không thể bỏ phiếu cho đến khi bạn mở lại.")"
+                              data-confirm-title="@(Model.Status == ElectionStatus.Paused ? "Mở lại hòm phiếu" : "Tạm dừng hòm phiếu")"
+                              data-confirm-btn="@(Model.Status == ElectionStatus.Paused ? "Mở lại ngay" : "Tạm dừng")"
+                              data-confirm-variant="@(Model.Status == ElectionStatus.Paused ? "success" : "warning")">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            @if (Model.Status == ElectionStatus.Paused)
+                            {
+                                <button type="submit" class="btn btn-success btn-sm fw-semibold">
+                                    <i class="bi bi-play-circle-fill me-1"></i> Tiếp Tục Mở Hòm Phiếu
+                                </button>
+                            }
+                            else
+                            {
+                                <button type="submit" class="btn btn-outline-warning btn-sm fw-semibold">
+                                    <i class="bi bi-pause-circle-fill me-1"></i> Tạm Dừng Nhận Phiếu
+                                </button>
+                            }
+                        </form>
+                    }
+
+                    @if (Model.ApprovalStatus == ElectionApprovalStatus.Approved)
+                    {
+                        <a asp-action="PrintReport" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-printer me-1"></i> Xem / In Biên Bản Kiểm Phiếu
+                        </a>
+                        <a asp-action="ExportResultsCsv" asp-route-id="@Model.Id" class="btn btn-outline-success btn-sm">
+                            <i class="bi bi-filetype-csv me-1"></i> Tải Kết Quả (.CSV / Excel)
+                        </a>
+                    }
+
+                    @if (!hasAnyVotesCast)
+                    {
+                        <a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-outline-danger btn-sm">
+                            <i class="bi bi-trash me-1"></i> Xóa Cuộc Bầu Cử (Chưa có phiếu)
+                        </a>
+                    }
+                    else
+                    {
+                        <div class="small text-muted bg-light p-2 rounded-3 border text-center">
+                            <i class="bi bi-shield-lock me-1 text-success"></i> Đã có phiếu bầu — khóa xóa để bảo toàn biên nhận cử tri.
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="d-grid">
+            <a asp-action="Index" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i> Quay lại Danh sách
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap Modal Từ chối cuộc bầu cử (Admin) -->
+@if (User.IsInRole("Admin") && Model.ApprovalStatus == ElectionApprovalStatus.PendingApproval)
+{
+    <div class="modal fade" id="rejectElectionModal" tabindex="-1" aria-labelledby="rejectElectionModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="modal-header bg-danger text-white border-0">
+                    <h5 class="modal-title fw-bold" id="rejectElectionModalLabel">
+                        <i class="bi bi-x-circle-fill me-2"></i>Từ Chối Cuộc Bầu Cử
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <form asp-action="RejectElection" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <div class="modal-body p-4">
+                        <p class="small text-secondary mb-3">
+                            Cuộc bầu cử sẽ được trả về trạng thái <strong>Bị từ chối</strong> để Organizer chỉnh sửa lại nội dung, danh sách ứng viên hoặc danh sách cử tri.
+                        </p>
+                        <div class="mb-0">
+                            <label class="form-label fw-semibold">Lý do từ chối <span class="text-danger">*</span></label>
+                            <textarea name="rejectionReason" class="form-control" rows="3" required
+                                      placeholder="Ví dụ: Thời gian tổ chức quá ngắn, hoặc thiếu thông tin chương trình hành động của ứng viên..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                        <button type="submit" class="btn btn-danger fw-semibold">Xác Nhận Từ Chối</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Bootstrap Modal Xác Nhận Bỏ Phiếu -->
+<div class="modal fade" id="confirmVoteModal" tabindex="-1" aria-labelledby="confirmVoteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="modal-header text-white border-0" style="background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);">
+                <h5 class="modal-title fw-bold" id="confirmVoteModalLabel">
+                    <i class="bi bi-shield-check me-2"></i>Xác Nhận Bỏ Phiếu Kín
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-4 text-center">
+                <p class="text-muted small mb-3">Bạn đang chọn bỏ lá phiếu tín nhiệm cho ứng cử viên:</p>
+                <div class="p-3 rounded-4 bg-light border mb-3 d-inline-flex flex-column align-items-center w-100">
+                    <img id="modalCandidateAvatar" src="/images/default-avatar.svg"
+                         onerror="this.onerror=null;this.src='/images/default-avatar.svg';"
+                         class="rounded-circle object-fit-cover shadow-sm border border-3 border-white mb-2 bg-white"
+                         style="width: 88px; height: 88px;" />
+                    <span id="modalCandidateOrder" class="badge bg-primary mb-1">#1</span>
+                    <h4 id="modalCandidateName" class="fw-bold text-dark mb-1">Tên ứng viên</h4>
+                    <span id="modalCandidateOrg" class="small text-muted">Đơn vị</span>
+                </div>
+                <div class="alert alert-warning small text-start border-0 mb-0">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                    <strong>Lưu ý:</strong> Mỗi cử tri chỉ được bầu <strong>1 lần duy nhất</strong>. Sau khi xác nhận, lá phiếu sẽ đi vào hòm phiếu ẩn danh và không thể thay đổi.
+                </div>
+            </div>
+            <div class="modal-footer border-0 px-4 pb-4 pt-0 d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Chọn lại</button>
+                <form asp-action="CastVote" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="electionId" value="@Model.Id" />
+                    <input type="hidden" id="modalCandidateIdInput" name="candidateId" value="" />
+                    <button type="submit" class="btn btn-success px-4 fw-semibold shadow-sm">
+                        <i class="bi bi-box-arrow-in-down me-1"></i> Xác nhận bỏ vào hòm phiếu kín
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap Modal So Sánh 2 Ứng Viên Bằng AI -->
+@if (Model.Candidates.Count >= 2)
+{
+    <form id="aiCompareAntiforgeryForm" class="d-none">
+        @Html.AntiForgeryToken()
+    </form>
+    <div class="modal fade" id="compareCandidatesModal" tabindex="-1" aria-labelledby="compareCandidatesModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="modal-header text-white border-0" style="background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);">
+                    <h5 class="modal-title fw-bold" id="compareCandidatesModalLabel">
+                        <i class="bi bi-columns-gap me-2"></i>Đối Chiếu Khách Quan 2 Ứng Cử Viên (AI)
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div id="compareModalBody" class="modal-body p-4">
+                    <div class="text-center py-4 text-muted">
+                        Vui lòng chọn 2 ứng viên để so sánh.
+                    </div>
+                </div>
+                <div class="modal-footer border-0 bg-light px-4 py-3">
+                    <span class="small text-muted me-auto">
+                        <i class="bi bi-shield-check me-1 text-primary"></i>AI chỉ tổng hợp trung lập từ hồ sơ công bố, quyền quyết định thuộc về Cử tri.
+                    </span>
+                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Đóng</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script>
+        (function () {
+            // 1. Modal xác nhận bỏ phiếu
+            const confirmModalEl = document.getElementById("confirmVoteModal");
+            if (confirmModalEl && typeof bootstrap !== "undefined") {
+                const modalInstance = new bootstrap.Modal(confirmModalEl);
+                document.querySelectorAll(".open-confirm-vote-btn").forEach(btn => {
+                    btn.addEventListener("click", function () {
+                        document.getElementById("modalCandidateIdInput").value = btn.getAttribute("data-candidate-id");
+                        document.getElementById("modalCandidateName").textContent = btn.getAttribute("data-candidate-name");
+                        document.getElementById("modalCandidateOrder").textContent = "#" + btn.getAttribute("data-candidate-order");
+                        document.getElementById("modalCandidateOrg").textContent = btn.getAttribute("data-candidate-org");
+                        document.getElementById("modalCandidateAvatar").src = btn.getAttribute("data-candidate-avatar") || "/images/default-avatar.svg";
+                        modalInstance.show();
+                    });
+                });
+            }
+
+            // 2. Tạo mã QR biên nhận & nút Sao chép mã
+            const receiptCodeEl = document.getElementById("receiptCodeText");
+            const qrContainer = document.getElementById("receiptQrCode");
+            if (receiptCodeEl && qrContainer && typeof QRCode !== "undefined") {
+                const verifyUrl = `${window.location.origin}/Elections/VerifyReceipt?code=${encodeURIComponent(receiptCodeEl.textContent.trim())}`;
+                new QRCode(qrContainer, {
+                    text: verifyUrl,
+                    width: 86,
+                    height: 86,
+                    colorDark: "#1e3c72",
+                    colorLight: "#ffffff"
+                });
+            }
+
+            const copyBtn = document.getElementById("copyReceiptBtn");
+            if (copyBtn && receiptCodeEl) {
+                copyBtn.addEventListener("click", async function () {
+                    try {
+                        await navigator.clipboard.writeText(receiptCodeEl.textContent.trim());
+                        copyBtn.innerHTML = '<i class="bi bi-check2 me-1"></i> Đã sao chép!';
+                        copyBtn.classList.remove("btn-outline-primary");
+                        copyBtn.classList.add("btn-success");
+                        setTimeout(() => {
+                            copyBtn.innerHTML = '<i class="bi bi-clipboard me-1"></i> Sao chép mã';
+                            copyBtn.classList.remove("btn-success");
+                            copyBtn.classList.add("btn-outline-primary");
+                        }, 2000);
+                    } catch { }
+                });
+            }
+
+            // 3. Biểu đồ Chart.js & Cập nhật Real-time SignalR
+            const chartCanvas = document.getElementById("electionResultsChart");
+            let resultsChart = null;
+            const initialData = @Html.Raw(JsonSerializer.Serialize(leaderboard.Select(x => new { x.CandidateId, x.FullName, x.VoteCount, x.Percentage, x.DisplayOrder })));
+
+            function renderOrUpdateChart(items) {
+                if (!chartCanvas || typeof Chart === "undefined") return;
+                const labels = items.map(x => `#${x.displayOrder ?? x.DisplayOrder} ${x.fullName ?? x.FullName}`);
+                const values = items.map(x => x.voteCount ?? x.VoteCount);
+                const maxVal = Math.max(0, ...values);
+                const colors = values.map(v => (v > 0 && v === maxVal) ? "rgba(255, 193, 7, 0.85)" : "rgba(13, 110, 253, 0.78)");
+                const borders = values.map(v => (v > 0 && v === maxVal) ? "rgba(217, 119, 6, 1)" : "rgba(13, 110, 253, 1)");
+
+                if (resultsChart) {
+                    resultsChart.data.labels = labels;
+                    resultsChart.data.datasets[0].data = values;
+                    resultsChart.data.datasets[0].backgroundColor = colors;
+                    resultsChart.data.datasets[0].borderColor = borders;
+                    resultsChart.update();
+                } else {
+                    resultsChart = new Chart(chartCanvas, {
+                        type: "bar",
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: "Số phiếu bầu",
+                                data: values,
+                                backgroundColor: colors,
+                                borderColor: borders,
+                                borderWidth: 1,
+                                borderRadius: 6
+                            }]
+                        },
+                        options: {
+                            indexAxis: "y",
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                x: { beginAtZero: true, ticks: { precision: 0 } }
+                            }
+                        }
+                    });
+                }
+            }
+
+            if (chartCanvas && initialData.length > 0) {
+                renderOrUpdateChart(initialData);
+            }
+
+            if (typeof signalR !== "undefined") {
+                const electionId = @Model.Id;
+                const isClosed = "@effectiveStatus" === "Closed";
+                const connection = new signalR.HubConnectionBuilder()
+                    .withUrl("/electionHub")
+                    .withAutomaticReconnect()
+                    .build();
+
+                function escapeHtml(text) {
+                    const div = document.createElement("div");
+                    div.textContent = text || "";
+                    return div.innerHTML;
+                }
+
+                connection.on("ReceiveVoteUpdate", function (data) {
+                    if (data.electionId !== electionId) return;
+
+                    const turnoutEl = document.getElementById("sidebar-turnout-count");
+                    if (turnoutEl) turnoutEl.textContent = data.electionTurnout;
+
+                    const totalVotesEl = document.getElementById("live-total-votes");
+                    if (totalVotesEl) totalVotesEl.textContent = data.totalVotes;
+
+                    if (Array.isArray(data.leaderboard)) {
+                        renderOrUpdateChart(data.leaderboard);
+
+                        const listEl = document.getElementById("live-leaderboard-list");
+                        const maxVotes = Math.max(0, ...data.leaderboard.map(c => c.voteCount));
+                        if (listEl) {
+                            listEl.innerHTML = data.leaderboard.map((item, idx) => {
+                                const isLeader = item.voteCount > 0 && item.voteCount === maxVotes;
+                                return `
+                                    <div class="d-flex align-items-center justify-content-between p-2 px-3 rounded-3 ${isLeader ? 'bg-warning bg-opacity-10 border border-warning' : 'bg-light border'}">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="badge ${isLeader ? 'bg-warning text-dark' : 'bg-secondary'} rounded-pill">#${idx + 1}</span>
+                                            <span class="fw-semibold text-dark">${escapeHtml(item.fullName)}</span>
+                                            ${isLeader ? `<span class="badge bg-warning text-dark ms-1">🏆 ${isClosed ? 'Đắc cử' : 'Đang dẫn đầu'}</span>` : ''}
+                                        </div>
+                                        <div class="small fw-bold text-primary">${item.voteCount} phiếu (${item.percentage}%)</div>
+                                    </div>`;
+                            }).join("");
+                        }
+
+                        data.leaderboard.forEach(item => {
+                            const txtEl = document.querySelector(`[data-candidate-vote-text="${item.candidateId}"]`);
+                            if (txtEl) txtEl.textContent = `${item.voteCount} phiếu (${item.percentage}%)`;
+
+                            const barEl = document.querySelector(`[data-candidate-vote-bar="${item.candidateId}"]`);
+                            if (barEl) barEl.style.width = `${item.percentage}%`;
+                        });
+                    }
+                });
+
+                connection.start()
+                    .then(() => connection.invoke("JoinElectionGroup", electionId))
+                    .catch(() => { });
+            }
+
+            // 4. Đồng hồ đếm ngược
+            const status = "@effectiveStatus";
+            const timerEl = document.getElementById("countdown-timer");
+            if (!timerEl) return;
+
+            const targetTime = status === "Active"
+                ? @Quanlyvatochucbaucu.Services.VietnamTime.ToUnixTimeMilliseconds(Model.EndDate)
+                : @Quanlyvatochucbaucu.Services.VietnamTime.ToUnixTimeMilliseconds(Model.StartDate);
+            const serverNowAtLoad = @Quanlyvatochucbaucu.Services.VietnamTime.ToUnixTimeMilliseconds(Quanlyvatochucbaucu.Services.VietnamTime.Now);
+            const clockOffsetMs = serverNowAtLoad - Date.now();
+
+            function formatRemaining(ms) {
+                const totalSec = Math.max(0, Math.floor(ms / 1000));
+                const days = Math.floor(totalSec / 86400);
+                const hrs = Math.floor((totalSec % 86400) / 3600);
+                const mins = Math.floor((totalSec % 3600) / 60);
+                const secs = totalSec % 60;
+                const pad = n => String(n).padStart(2, "0");
+                return (days > 0 ? days + " ngày " : "") + `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+            }
+
+            function lockVotingUiOnExpire() {
+                const badge = document.getElementById("election-status-badge");
+                if (badge) {
+                    badge.className = "badge bg-dark text-white px-3 py-2 fs-6";
+                    badge.textContent = "Đã kết thúc";
+                }
+                const wrapper = document.getElementById("countdown-wrapper");
+                if (wrapper) wrapper.classList.add("d-none");
+
+                const expiredBanner = document.getElementById("voting-expired-banner");
+                if (expiredBanner) {
+                    expiredBanner.classList.remove("d-none");
+                    expiredBanner.classList.add("d-flex");
+                }
+                document.querySelectorAll(".vote-submit-btn").forEach(btn => {
+                    btn.disabled = true;
+                    btn.classList.remove("btn-success");
+                    btn.classList.add("btn-secondary");
+                    btn.innerHTML = '<i class="bi bi-lock-fill me-1"></i> Đã hết giờ';
+                });
+            }
+
+            function tick() {
+                const diff = targetTime - (Date.now() + clockOffsetMs);
+                if (diff <= 0) {
+                    timerEl.textContent = "00:00:00";
+                    if (status === "Active") {
+                        lockVotingUiOnExpire();
+                    } else if (status === "Draft") {
+                        window.location.reload();
+                    }
+                    return;
+                }
+                timerEl.textContent = formatRemaining(diff);
+                setTimeout(tick, 1000);
+            }
+
+            tick();
+        })();
+
+        // 5. Tính năng So sánh 2 ứng cử viên bằng AI
+        (function () {
+            const checkboxes = Array.from(document.querySelectorAll(".compare-candidate-checkbox"));
+            const btnCompare = document.getElementById("btnQuickCompare");
+            const countSpan = document.getElementById("compareSelectedCount");
+            const modalEl = document.getElementById("compareCandidatesModal");
+            const modalBody = document.getElementById("compareModalBody");
+
+            if (!checkboxes.length || !btnCompare || !modalEl || !modalBody) return;
+
+            function syncCompareState() {
+                const checked = checkboxes.filter(cb => cb.checked);
+                if (countSpan) countSpan.textContent = String(checked.length);
+                btnCompare.disabled = checked.length !== 2;
+
+                checkboxes.forEach(cb => {
+                    cb.disabled = checked.length >= 2 && !cb.checked;
+                });
+            }
+
+            checkboxes.forEach(cb => cb.addEventListener("change", syncCompareState));
+            syncCompareState();
+
+            btnCompare.addEventListener("click", async function () {
+                const checked = checkboxes.filter(cb => cb.checked);
+                if (checked.length !== 2) return;
+
+                const modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+                modalBody.innerHTML = `
+                    <div class="text-center py-5">
+                        <div class="spinner-border text-primary mb-3" role="status"></div>
+                        <div class="fw-semibold text-dark">AI đang đối chiếu hồ sơ 2 ứng cử viên...</div>
+                        <div class="small text-muted mt-1">Đang tổng hợp song song theo 3 tiêu chí: Học vấn, Kinh nghiệm và Định hướng.</div>
+                    </div>`;
+                modalInstance.show();
+
+                try {
+                    const tokenInput = document.querySelector('#aiCompareAntiforgeryForm input[name="__RequestVerificationToken"]')
+                        || document.querySelector('input[name="__RequestVerificationToken"]');
+                    const formData = new FormData();
+                    if (tokenInput) formData.append("__RequestVerificationToken", tokenInput.value);
+                    formData.append("electionId", "@Model.Id");
+                    formData.append("firstCandidateId", checked[0].value);
+                    formData.append("secondCandidateId", checked[1].value);
+
+                    const res = await fetch("/Elections/CompareCandidates", {
+                        method: "POST",
+                        body: formData
+                    });
+                    const data = await res.json();
+
+                    if (res.ok && data.success && data.html) {
+                        modalBody.innerHTML = data.html;
+                    } else {
+                        const errDiv = document.createElement("div");
+                        errDiv.className = "alert alert-danger mb-0";
+                        errDiv.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2"></i>';
+                        errDiv.appendChild(document.createTextNode(data.message || "Không thể đối chiếu ứng viên lúc này."));
+                        modalBody.innerHTML = "";
+                        modalBody.appendChild(errDiv);
+                    }
+                } catch {
+                    modalBody.innerHTML = '<div class="alert alert-danger mb-0"><i class="bi bi-wifi-off me-2"></i>Lỗi kết nối tới máy chủ khi gọi dịch vụ đối chiếu AI.</div>';
+                }
+            });
+        })();
+    </script>
+}

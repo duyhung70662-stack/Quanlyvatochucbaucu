@@ -1,0 +1,149 @@
+@model Quanlyvatochucbaucu.Models.Candidate
+
+@{
+    ViewData["Title"] = "Thêm Ứng Cử Viên Mới";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-header bg-white py-3 border-bottom">
+                <div class="d-flex align-items-center justify-content-between">
+                    <h4 class="fw-bold mb-0 text-primary">
+                        <i class="bi bi-person-plus-fill me-2"></i>Thêm Mới Ứng Cử Viên
+                    </h4>
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-arrow-left"></i> Quay lại
+                    </a>
+                </div>
+            </div>
+            <div class="card-body p-4">
+                @if (ViewBag.HasUnlockedElections == false)
+                {
+                    <div class="alert alert-warning border-0 shadow-sm mb-4">
+                        <i class="bi bi-lock-fill me-2"></i>
+                        <strong>Hiện không có kỳ bầu cử nào ở trạng thái "Chưa bắt đầu":</strong> Các kỳ bầu cử đang diễn ra (Active) hoặc đã kết thúc (Closed) đều đã khóa danh sách ứng cử viên. Vui lòng tạo một kỳ bầu cử mới có thời gian bắt đầu trong tương lai trước khi thêm ứng cử viên.
+                    </div>
+                }
+                <form asp-action="Create" method="post" enctype="multipart/form-data">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="ElectionId" class="form-label fw-semibold"></label> <span class="text-danger">*</span>
+                        <select asp-for="ElectionId" class="form-select" asp-items="ViewBag.ElectionId">
+                            <option value="">-- Chọn kỳ bầu cử (chỉ hiển thị kỳ Chưa bắt đầu) --</option>
+                        </select>
+                        <span asp-validation-for="ElectionId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-8">
+                            <label asp-for="FullName" class="form-label fw-semibold"></label> <span class="text-danger">*</span>
+                            <input asp-for="FullName" class="form-control" placeholder="Họ và tên đầy đủ..." />
+                            <span asp-validation-for="FullName" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label asp-for="DisplayOrder" class="form-label fw-semibold"></label>
+                            <input asp-for="DisplayOrder" class="form-control" type="number" min="1" />
+                            <span asp-validation-for="DisplayOrder" class="text-danger small"></span>
+                            <div id="displayOrderHint" class="form-text">Vị trí xếp trên phiếu (#1, #2...).</div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Organization" class="form-label fw-semibold"></label>
+                        <input asp-for="Organization" class="form-control" placeholder="Cơ quan, tổ chức hoặc địa phương công tác..." />
+                        <span asp-validation-for="Organization" class="text-danger small"></span>
+                    </div>
+
+                    <!-- Phần Ảnh Đại Diện: Hỗ trợ tải file từ máy hoặc nhập URL + Xem trước -->
+                    <div class="mb-3 p-3 bg-light rounded-3 border">
+                        <label class="form-label fw-semibold d-block mb-2">
+                            <i class="bi bi-image me-1"></i> Ảnh đại diện ứng cử viên
+                        </label>
+                        <div class="d-flex flex-column flex-sm-row align-items-center gap-3">
+                            <img id="avatarPreview"
+                                 src="@(string.IsNullOrEmpty(Model.AvatarUrl) ? "/images/default-avatar.svg" : Model.AvatarUrl)"
+                                 onerror="this.onerror=null;this.src='/images/default-avatar.svg';"
+                                 alt="Xem trước ảnh đại diện"
+                                 class="rounded-circle object-fit-cover shadow-sm border border-2 border-white bg-white"
+                                 style="width: 90px; height: 90px; flex-shrink: 0;" />
+                            <div class="flex-grow-1 w-100">
+                                <div class="mb-2">
+                                    <label for="AvatarFile" class="form-label small fw-semibold text-primary mb-1">
+                                        Cách 1: Chọn ảnh từ máy tính (JPG, PNG, WEBP, tối đa 5MB)
+                                    </label>
+                                    <input type="file" name="AvatarFile" id="AvatarFile" class="form-control form-control-sm" accept="image/*" />
+                                </div>
+                                <div>
+                                    <label asp-for="AvatarUrl" class="form-label small text-muted mb-1">
+                                        Cách 2: Hoặc dán đường dẫn ảnh (URL) — bỏ trống sẽ dùng ảnh mặc định
+                                    </label>
+                                    <input asp-for="AvatarUrl" id="AvatarUrlInput" class="form-control form-control-sm" placeholder="https://example.com/images/avatar.jpg" />
+                                    <span asp-validation-for="AvatarUrl" class="text-danger small"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Trích xuất PDF hồ sơ (PdfPig) & Tóm tắt AI -->
+                    <div class="mb-3 p-3 rounded-3 border bg-primary bg-opacity-10 border-primary-subtle">
+                        <label for="PdfProfileFile" class="form-label fw-semibold text-primary mb-1">
+                            <i class="bi bi-file-earmark-pdf-fill me-1"></i> Nhập nhanh từ file PDF hồ sơ (CV_UngVien.pdf)
+                        </label>
+                        <div class="d-flex flex-column flex-sm-row gap-2 align-items-stretch align-items-sm-center">
+                            <input type="file" id="PdfProfileFile" class="form-control form-control-sm bg-white" accept=".pdf,application/pdf" />
+                            <button type="button" id="btnExtractPdfAi" class="btn btn-primary btn-sm text-nowrap fw-semibold">
+                                <i class="bi bi-magic me-1"></i> Đọc PDF &amp; Tóm tắt AI
+                            </button>
+                        </div>
+                        <div class="form-text">Hệ thống dùng PdfPig rút toàn bộ văn bản trong file PDF vào ô Tiểu sử và tự động gửi AI tạo tóm tắt 3 dòng trung lập.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                            <label asp-for="Biography" class="form-label fw-semibold mb-0"></label>
+                            <button type="button" id="btnGenerateAiSummary" class="btn btn-outline-primary btn-sm fw-semibold">
+                                <i class="bi bi-stars me-1"></i> Tạo tóm tắt bằng AI
+                            </button>
+                        </div>
+                        <textarea asp-for="Biography" class="form-control" rows="5" placeholder="Tóm tắt quá trình học tập, đào tạo, công tác hoặc bấm nút đọc từ file PDF phía trên..."></textarea>
+                        <span asp-validation-for="Biography" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3 p-3 rounded-3 border bg-light">
+                        <label asp-for="AiSummary" class="form-label fw-semibold text-dark mb-1">
+                            <i class="bi bi-robot text-primary me-1"></i> Bản Tóm Tắt Trung Lập Bằng AI (hiển thị ngay cho Cử tri)
+                        </label>
+                        <textarea asp-for="AiSummary" class="form-control bg-white" rows="4" placeholder="- Học vấn & chuyên môn: ...&#10;- Kinh nghiệm & thành tích: ...&#10;- Định hướng hành động: ..."></textarea>
+                        <span asp-validation-for="AiSummary" class="text-danger small"></span>
+                        <div class="form-text">Bản tóm tắt được lưu vào CSDL trước để cử tri xem với độ trễ = 0 và để Admin đối chiếu khi phê duyệt.</div>
+                        <div id="aiStatusFeedback" class="d-none"></div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="CampaignMessage" class="form-label fw-semibold"></label>
+                        <textarea asp-for="CampaignMessage" class="form-control" rows="3" placeholder="Mục tiêu hành động, cam kết trách nhiệm với cử tri..."></textarea>
+                        <span asp-validation-for="CampaignMessage" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 border-top pt-3">
+                        <a asp-action="Index" class="btn btn-outline-secondary px-4">Hủy bỏ</a>
+                        <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                            <i class="bi bi-check2-circle me-1"></i> Lưu Ứng Cử Viên
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <script>
+        window.initCandidateAvatarPreview();
+        window.initCandidateOrderHelper({ autoSetOnLoad: false });
+        window.initCandidateAiHelper();
+    </script>
+}

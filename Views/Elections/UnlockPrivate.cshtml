@@ -1,0 +1,73 @@
+@model Quanlyvatochucbaucu.Models.Election
+@{
+    ViewData["Title"] = "Mở khóa Phòng phiếu Private";
+}
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb bg-white px-3 py-2 rounded-3 shadow-sm small mb-0">
+        <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index" class="text-decoration-none"><i class="bi bi-house-door me-1"></i>Trang chủ</a></li>
+        <li class="breadcrumb-item"><a asp-controller="Elections" asp-action="Index" class="text-decoration-none">Kỳ bầu cử</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Nhập Mật khẩu Phòng phiếu</li>
+    </ol>
+</nav>
+
+<div class="row justify-content-center my-4">
+    <div class="col-md-7 col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="card-header text-white py-3 px-4 border-0" style="background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-warning text-dark"><i class="bi bi-key-fill me-1"></i>Private Passcode</span>
+                    <span class="small opacity-75">Bảo mật phòng phiếu kín</span>
+                </div>
+                <h5 class="fw-bold mb-0 mt-2">@Model.Title</h5>
+            </div>
+
+            <div class="card-body p-4">
+                <div class="alert alert-primary bg-primary bg-opacity-10 border-primary border-opacity-25 small mb-4">
+                    <i class="bi bi-shield-lock-fill me-1"></i>
+                    Bạn đã xác nhận nằm trong danh sách cử tri được mời. Vui lòng nhập <strong>Mật khẩu phòng phiếu (Passcode)</strong> do Người tổ chức cung cấp để xem danh sách ứng cử viên và bỏ phiếu.
+                </div>
+
+                @if (ViewBag.UnlockError != null)
+                {
+                    <div class="alert alert-danger d-flex align-items-center gap-2 small">
+                        <i class="bi bi-exclamation-triangle-fill"></i>
+                        <span>@ViewBag.UnlockError</span>
+                    </div>
+                }
+
+                <form asp-action="UnlockPrivate" asp-route-id="@Model.Id" method="post">
+                    <div class="mb-3">
+                        <label for="passcodeInput" class="form-label fw-semibold">Mật khẩu phòng phiếu <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light"><i class="bi bi-key"></i></span>
+                            <input type="password" id="passcodeInput" name="passcode" class="form-control form-control-lg" placeholder="Ví dụ: CNTTK21@2026" autofocus required />
+                            <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="passcodeInput" aria-label="Hiện hoặc ẩn mật khẩu phòng phiếu">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary btn-lg fw-semibold">
+                            <i class="bi bi-unlock-fill me-1"></i> Vào Phòng Phiếu Kín
+                        </button>
+                        <a asp-action="Index" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách kỳ bầu cử
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.initPasswordToggles) {
+                window.initPasswordToggles();
+            }
+        });
+    </script>
+}

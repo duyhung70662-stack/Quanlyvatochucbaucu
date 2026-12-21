@@ -1,0 +1,54 @@
+@using Microsoft.AspNetCore.Identity
+@using Quanlyvatochucbaucu.Models
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+
+<ul class="navbar-nav align-items-center">
+@if (SignInManager.IsSignedIn(User))
+{
+    var currentUser = await UserManager.GetUserAsync(User);
+    var displayName = !string.IsNullOrEmpty(currentUser?.FullName) ? currentUser.FullName : User.Identity?.Name;
+    var isAdmin = User.IsInRole("Admin");
+
+    <li class="nav-item me-2">
+        <a asp-controller="Account" asp-action="Profile" class="nav-link text-dark d-flex align-items-center gap-1 py-1" title="Hồ sơ cá nhân, lịch sử biên nhận & đổi mật khẩu">
+            <i class="bi bi-person-circle fs-5 text-primary"></i>
+            <span class="fw-semibold">@displayName</span>
+            @if (isAdmin)
+            {
+                <span class="badge bg-danger ms-1">Quản trị viên</span>
+            }
+            else if (User.IsInRole("Organizer"))
+            {
+                <span class="badge bg-primary ms-1">Người tổ chức</span>
+            }
+            else if (currentUser != null && !currentUser.IsVerified)
+            {
+                <span class="badge bg-warning text-dark ms-1">Chờ duyệt</span>
+            }
+            else
+            {
+                <span class="badge bg-success ms-1">Cử tri</span>
+            }
+        </a>
+    </li>
+    <li class="nav-item">
+        <button type="button" class="btn btn-outline-danger btn-sm d-flex align-items-center gap-1 text-nowrap" data-bs-toggle="modal" data-bs-target="#logoutConfirmModal">
+            <i class="bi bi-box-arrow-right"></i> Đăng xuất
+        </button>
+    </li>
+}
+else
+{
+    <li class="nav-item me-2">
+        <a class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1 text-nowrap" asp-controller="Account" asp-action="Register">
+            <i class="bi bi-person-plus"></i> Đăng ký Cử tri
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="btn btn-primary btn-sm d-flex align-items-center gap-1 text-white text-nowrap" asp-controller="Account" asp-action="Login">
+            <i class="bi bi-box-arrow-in-right"></i> Đăng nhập
+        </a>
+    </li>
+}
+</ul>

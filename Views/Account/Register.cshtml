@@ -1,0 +1,149 @@
+@model Quanlyvatochucbaucu.Models.ViewModels.RegisterViewModel
+
+@{
+    ViewData["Title"] = "Đăng Ký Tài Khoản Cử Tri";
+}
+
+<div class="row justify-content-center my-4">
+    <div class="col-xl-10 col-lg-11">
+        <div class="card border-0 shadow-lg rounded-4 overflow-hidden bg-white">
+            <div class="row g-0">
+                <!-- Left Info Panel -->
+                <div class="col-lg-5 auth-split-brand text-white p-4 p-md-5 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white bg-opacity-15 border border-white border-opacity-25 small fw-semibold mb-4">
+                            <i class="bi bi-person-check-fill text-warning"></i> Xác thực Cử tri Duy nhất
+                        </div>
+                        <h2 class="fw-bold mb-3 lh-sm">Đăng Ký Tham Gia Bầu Cử Trực Tuyến</h2>
+                        <p class="small opacity-90 mb-4">
+                            Hoàn tất đăng ký bằng Email và Số CCCD / Mã định danh để thực hiện quyền cử tri an toàn, minh bạch.
+                        </p>
+
+                        <div class="d-flex flex-column gap-3 small">
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="badge bg-warning text-dark rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 28px; height: 28px;">1</span>
+                                <div>
+                                    <div class="fw-semibold">1 CCCD = 1 Tài khoản</div>
+                                    <div class="opacity-75">Ngăn chặn hoàn toàn tạo tài khoản ảo và bầu trùng.</div>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="badge bg-info text-dark rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 28px; height: 28px;">2</span>
+                                <div>
+                                    <div class="fw-semibold">Ban Quản trị xác minh nhanh</div>
+                                    <div class="opacity-75">Tài khoản mới ở trạng thái Chờ duyệt cho tới khi Admin xác nhận.</div>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-start gap-3">
+                                <span class="badge bg-success text-white rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 28px; height: 28px;">3</span>
+                                <div>
+                                    <div class="fw-semibold">Tự động khớp phòng Private</div>
+                                    <div class="opacity-75">Email hoặc CCCD sẽ tự động khớp với các kỳ bầu cử nội bộ bạn được mời.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 mt-4 border-top border-white border-opacity-25 small opacity-75">
+                        Đã có tài khoản cử tri?
+                        <a asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl" class="text-warning fw-semibold text-decoration-none ms-1">
+                            Đăng nhập ngay <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Right Registration Form -->
+                <div class="col-lg-7 p-4 p-md-5">
+                    <div class="mb-4">
+                        <h3 class="fw-bold text-dark mb-1">Tạo Tài Khoản Cử Tri</h3>
+                        <p class="text-muted small mb-0">Điền đầy đủ thông tin định danh bên dưới.</p>
+                    </div>
+
+                    <form asp-action="Register" asp-route-returnUrl="@Model.ReturnUrl" method="post">
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+
+                        <div class="mb-3">
+                            <label asp-for="FullName" class="form-label fw-semibold small"></label> <span class="text-danger">*</span>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light text-muted"><i class="bi bi-person"></i></span>
+                                <input asp-for="FullName" class="form-control" placeholder="Nguyễn Văn A" autofocus />
+                            </div>
+                            <span asp-validation-for="FullName" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Email" class="form-label fw-semibold small"></label> <span class="text-danger">*</span>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light text-muted"><i class="bi bi-envelope"></i></span>
+                                <input asp-for="Email" class="form-control" type="email" placeholder="email@domain.com" />
+                            </div>
+                            <span asp-validation-for="Email" class="text-danger small"></span>
+                        </div>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label asp-for="CitizenId" class="form-label fw-semibold small"></label> <span class="text-danger">*</span>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light text-muted"><i class="bi bi-card-heading"></i></span>
+                                    <input asp-for="CitizenId" class="form-control" placeholder="Số CCCD hoặc Mã SV" />
+                                </div>
+                                <span asp-validation-for="CitizenId" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="Address" class="form-label fw-semibold small"></label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light text-muted"><i class="bi bi-geo-alt"></i></span>
+                                    <input asp-for="Address" class="form-control" placeholder="Địa bàn / Lớp / Đơn vị" />
+                                </div>
+                                <span asp-validation-for="Address" class="text-danger small"></span>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label asp-for="Password" class="form-label fw-semibold small"></label> <span class="text-danger">*</span>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light text-muted"><i class="bi bi-key"></i></span>
+                                    <input asp-for="Password" id="registerPassword" class="form-control" placeholder="Tối thiểu 6 ký tự" />
+                                    <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="registerPassword" title="Hiện/Ẩn mật khẩu">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                                <span asp-validation-for="Password" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="ConfirmPassword" class="form-label fw-semibold small"></label> <span class="text-danger">*</span>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-light text-muted"><i class="bi bi-check-circle"></i></span>
+                                    <input asp-for="ConfirmPassword" id="registerConfirmPassword" class="form-control" placeholder="Nhập lại mật khẩu" />
+                                    <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="registerConfirmPassword" title="Hiện/Ẩn mật khẩu">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                                <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                            </div>
+                        </div>
+
+                        <div class="d-grid mb-3">
+                            <button type="submit" class="btn btn-primary btn-lg fw-semibold shadow-sm fs-6">
+                                <i class="bi bi-check2-circle me-1"></i> Hoàn Tất Đăng Ký Cử Tri
+                            </button>
+                        </div>
+
+                        <div class="text-center small text-muted d-lg-none">
+                            Đã có tài khoản cử tri?
+                            <a asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl" class="text-primary fw-semibold text-decoration-none">
+                                Đăng nhập ngay
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <script>window.initPasswordToggles();</script>
+}

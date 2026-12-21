@@ -1,0 +1,30 @@
+@{
+    ViewData["Title"] = "Không Có Quyền Truy Cập";
+}
+
+<div class="row justify-content-center my-5">
+    <div class="col-md-7 col-lg-6 text-center">
+        <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5 bg-white">
+            <div class="text-danger mb-3">
+                <i class="bi bi-shield-lock-fill" style="font-size: 3.5rem;"></i>
+            </div>
+            <h3 class="fw-bold text-danger mb-2">Truy Cập Bị Từ Chối</h3>
+            <p class="text-muted mb-3">
+                Tài khoản hiện tại không có quyền thực hiện chức năng hoặc truy cập khu vực này. Nguyên nhân thường gặp:
+            </p>
+            <ul class="text-start small text-secondary bg-light p-3 ps-4 rounded-3 border mb-4">
+                <li class="mb-1">Đây là <strong>phòng phiếu kín nội bộ (Private Election)</strong> mà tài khoản của bạn không nằm trong danh sách cử tri được mời.</li>
+                <li class="mb-1">Cuộc bầu cử hoặc hồ sơ ứng cử viên thuộc quyền quản lý riêng của một <strong>Người tổ chức (Organizer)</strong> khác.</li>
+                <li>Chức năng yêu cầu vai trò <strong>Quản trị viên (Admin)</strong> hoặc <strong>Người tổ chức (Organizer)</strong>.</li>
+            </ul>
+            <div class="d-flex justify-content-center gap-2 flex-wrap">
+                <a asp-controller="Home" asp-action="Index" class="btn btn-primary px-4 fw-semibold">
+                    <i class="bi bi-house-door me-1"></i> Về Trang chủ
+                </a>
+                <a asp-controller="Account" asp-action="Login" class="btn btn-outline-secondary px-4">
+                    <i class="bi bi-arrow-left-right me-1"></i> Đổi tài khoản khác
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

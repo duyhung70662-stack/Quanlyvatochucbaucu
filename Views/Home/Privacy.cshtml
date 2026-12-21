@@ -1,0 +1,104 @@
+﻿@{
+    ViewData["Title"] = "Nguyên Tắc Bảo Mật & Bỏ Phiếu Kín";
+}
+
+<div class="row justify-content-center">
+    <div class="col-xl-10">
+        <!-- Header Banner -->
+        <div class="p-4 p-md-5 mb-4 rounded-4 text-white shadow-sm"
+             style="background: linear-gradient(135deg, #0f172a 0%, #1e3c72 55%, #2563eb 100%);">
+            <span class="badge bg-warning text-dark px-3 py-2 rounded-pill fw-semibold mb-3">
+                <i class="bi bi-shield-lock-fill me-1"></i> Tiêu Chuẩn Bầu Cử Số Minh Bạch
+            </span>
+            <h1 class="fw-bold mb-2">Nguyên Tắc Bảo Mật &amp; Bỏ Phiếu Kín (Secret Ballot)</h1>
+            <p class="mb-0 opacity-90">
+                Vote Portal được thiết kế với mục tiêu cao nhất: <strong>chống gian lận danh tính</strong> nhưng đồng thời <strong>bảo vệ tuyệt đối bí mật lá phiếu</strong> của từng cử tri — ngay cả đối với Quản trị viên cơ sở dữ liệu.
+            </p>
+        </div>
+
+        <!-- 4 Core Security Pillars -->
+        <div class="row g-4 mb-4">
+            <div class="col-md-6">
+                <div class="card card-custom border-0 shadow-sm h-100 bg-white p-4">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span class="kpi-icon-circle bg-primary bg-opacity-10 text-primary">
+                            <i class="bi bi-diagram-2-fill"></i>
+                        </span>
+                        <h5 class="fw-bold text-dark mb-0">1. Kiến Trúc Tách Bảng Đôi (Dual-Table Secret Ballot)</h5>
+                    </div>
+                    <p class="small text-secondary mb-2">
+                        Khi cử tri xác nhận bỏ phiếu, hệ thống thực thi một giao dịch nguyên tử (Atomic Transaction) ghi dữ liệu vào hai bảng độc lập hoàn toàn:
+                    </p>
+                    <ul class="small text-secondary mb-0 ps-3">
+                        <li class="mb-1"><strong>Bảng Điểm danh (`VoterTurnouts`):</strong> Chỉ ghi nhận cử tri đã thực hiện quyền bầu ở kỳ nào và cấp <code>ReceiptCode</code> duy nhất để chống bầu 2 lần — <em>không lưu ứng cử viên được chọn</em>.</li>
+                        <li><strong>Bảng Hòm phiếu kín (`AnonymousVotes`):</strong> Sử dụng khóa định danh ngẫu nhiên <code>Guid</code>, làm mờ mốc thời gian về khung giờ và sinh mã băm <code>SHA-256</code> — <em>không chứa UserId hay bất kỳ khóa ngoại nào trỏ về cử tri</em>.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card card-custom border-0 shadow-sm h-100 bg-white p-4">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span class="kpi-icon-circle bg-success bg-opacity-10 text-success">
+                            <i class="bi bi-qr-code-scan"></i>
+                        </span>
+                        <h5 class="fw-bold text-dark mb-0">2. Biên Nhận Điện Tử &amp; Kiểm Chứng Độc Lập</h5>
+                    </div>
+                    <p class="small text-secondary mb-2">
+                        Sau khi lá phiếu đi vào hòm phiếu kín, mỗi cử tri nhận được một <strong>Mã biên nhận (`ReceiptCode`)</strong> kèm mã <strong>QR</strong>.
+                    </p>
+                    <ul class="small text-secondary mb-0 ps-3">
+                        <li class="mb-1">Cử tri có thể tra cứu bất cứ lúc nào tại cổng <a asp-controller="Elections" asp-action="VerifyReceipt" class="fw-semibold text-decoration-none">Xác minh Biên nhận</a> để chứng thực lượt bầu của mình đã được hệ thống ghi nhận hợp lệ.</li>
+                        <li>Kết quả tra cứu chỉ xác nhận tính hợp lệ và thời điểm ghi nhận, tuyệt đối không tiết lộ ứng cử viên đã bầu để chống mua chuộc hoặc ép buộc cử tri.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card card-custom border-0 shadow-sm h-100 bg-white p-4">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span class="kpi-icon-circle bg-warning bg-opacity-15 text-warning">
+                            <i class="bi bi-key-fill"></i>
+                        </span>
+                        <h5 class="fw-bold text-dark mb-0">3. Phân Quyền 3 Lớp &amp; Phòng Phiếu Private</h5>
+                    </div>
+                    <p class="small text-secondary mb-2">
+                        Hệ thống kết hợp mô hình <strong>RBAC + Ownership + ABAC</strong>:
+                    </p>
+                    <ul class="small text-secondary mb-0 ps-3">
+                        <li class="mb-1">Mỗi số CCCD / Mã định danh chỉ đăng ký được <strong>1 tài khoản duy nhất</strong> và phải qua bước xác minh trước khi bỏ phiếu.</li>
+                        <li class="mb-1">Các phòng phiếu nội bộ (Private) cô lập danh sách cử tri theo Email/CCCD/MSSV và yêu cầu mở khóa bằng <strong>Mật khẩu phòng phiếu (`RoomPasscode`)</strong> có giới hạn tốc độ chống dò mật khẩu.</li>
+                        <li>Kênh thời gian thực SignalR kiểm tra quyền truy cập trước khi cho phép nhận dữ liệu kiểm phiếu.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card card-custom border-0 shadow-sm h-100 bg-white p-4">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span class="kpi-icon-circle bg-info bg-opacity-10 text-info">
+                            <i class="bi bi-stars"></i>
+                        </span>
+                        <h5 class="fw-bold text-dark mb-0">4. Trợ Lý AI Trung Lập &amp; Nhật Ký Kiểm Toán</h5>
+                    </div>
+                    <p class="small text-secondary mb-2">
+                        Trí tuệ nhân tạo được tích hợp theo cơ chế <strong>Tạo trước &amp; Kiểm duyệt (Pre-generate &amp; Audit)</strong>:
+                    </p>
+                    <ul class="small text-secondary mb-0 ps-3">
+                        <li class="mb-1">Bản tóm tắt AI của ứng cử viên tuân thủ nguyên tắc trung lập tuyệt đối (không khen ngợi, không định hướng lá phiếu) và được Quản trị viên đối chiếu với tiểu sử gốc trước khi phê duyệt.</li>
+                        <li>Mọi thao tác nhạy cảm của Quản trị viên (duyệt cử tri, cấp quyền Organizer, phê duyệt/tạm dừng cuộc bầu cử) đều được ghi vào <strong>Nhật ký Kiểm toán (`AuditLogs`)</strong>.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center mt-4">
+            <a asp-controller="Elections" asp-action="VerifyReceipt" class="btn btn-primary px-4 fw-semibold me-2">
+                <i class="bi bi-patch-check me-1"></i> Tra cứu Mã biên nhận
+            </a>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary px-4">
+                <i class="bi bi-house-door me-1"></i> Về Trang chủ
+            </a>
+        </div>
+    </div>
+</div>

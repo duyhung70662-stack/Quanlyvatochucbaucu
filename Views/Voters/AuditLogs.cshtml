@@ -1,0 +1,89 @@
+@model Quanlyvatochucbaucu.Models.ViewModels.PaginatedList<Quanlyvatochucbaucu.Models.AuditLog>
+@using Quanlyvatochucbaucu.Services
+@{
+    ViewData["Title"] = "Nhật Ký Kiểm Toán Quản Trị (Audit Logs)";
+    var currentFilter = ViewData["CurrentFilter"] as string;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi bi-journal-check text-primary me-2"></i>Nhật Ký Kiểm Toán Hệ Thống (Audit Logs)</h2>
+        <p class="text-muted mb-0">Ghi vết minh bạch toàn bộ thao tác phê duyệt, phân quyền và điều hành của Ban Quản trị</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Quản lý Cử tri
+    </a>
+</div>
+
+<div class="card border-0 shadow-sm rounded-3 mb-4 p-3 bg-white">
+    <form asp-action="AuditLogs" method="get" class="row g-2 align-items-center">
+        <div class="col-md-9">
+            <div class="input-group">
+                <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" name="searchString" value="@currentFilter" class="form-control border-start-0" placeholder="Tìm theo hành động, người thực hiện, chi tiết..." />
+            </div>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-secondary flex-grow-1"><i class="bi bi-filter"></i> Lọc</button>
+            <a asp-action="AuditLogs" class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i> Đặt lại</a>
+        </div>
+    </form>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden">
+    @if (!Model.Any())
+    {
+        <div class="p-5 text-center text-muted">
+            <i class="bi bi-journal-text fs-1 d-block mb-2"></i>
+            Chưa có bản ghi kiểm toán nào phù hợp.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Thời gian (UTC+7)</th>
+                        <th>Người thực hiện</th>
+                        <th>Hành động</th>
+                        <th>Đối tượng</th>
+                        <th>Chi tiết</th>
+                        <th class="pe-4">IP</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in Model)
+                    {
+                        var badge = log.Action.Contains("APPROVE") || log.Action.Contains("GRANT") || log.Action.Contains("RESUME") || log.Action.Contains("UNLOCK")
+                            ? "bg-success-subtle text-success border border-success-subtle"
+                            : log.Action.Contains("DELETE") || log.Action.Contains("REJECT") || log.Action.Contains("LOCK")
+                                ? "bg-danger-subtle text-danger border border-danger-subtle"
+                                : "bg-primary-subtle text-primary border border-primary-subtle";
+                        <tr>
+                            <td class="ps-4 text-nowrap text-muted">@VietnamTime.ToVietnamTime(log.CreatedAt).ToString("dd/MM/yyyy HH:mm:ss")</td>
+                            <td class="fw-semibold text-dark">@log.ActorEmail</td>
+                            <td><span class="badge @badge font-monospace">@log.Action</span></td>
+                            <td>@log.EntityType @(!string.IsNullOrEmpty(log.EntityId) ? $"#{log.EntityId}" : "")</td>
+                            <td class="text-secondary">@log.Details</td>
+                            <td class="pe-4 font-monospace text-muted">@(log.IpAddress ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="card-footer bg-white py-3 px-4 d-flex justify-content-between align-items-center border-top">
+                <span class="small text-muted">Trang @Model.PageIndex / @Model.TotalPages (Tổng @Model.TotalCount bản ghi)</span>
+                <div class="btn-group btn-group-sm">
+                    <a asp-action="AuditLogs" asp-route-page="@(Model.PageIndex - 1)" asp-route-searchString="@currentFilter"
+                       class="btn btn-outline-secondary @(!Model.HasPreviousPage ? "disabled" : "")">Trước</a>
+                    <a asp-action="AuditLogs" asp-route-page="@(Model.PageIndex + 1)" asp-route-searchString="@currentFilter"
+                       class="btn btn-outline-secondary @(!Model.HasNextPage ? "disabled" : "")">Sau</a>
+                </div>
+            </div>
+        }
+    }
+</div>

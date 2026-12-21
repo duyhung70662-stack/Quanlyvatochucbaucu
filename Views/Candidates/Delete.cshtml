@@ -1,0 +1,49 @@
+@model Quanlyvatochucbaucu.Models.Candidate
+
+@{
+    ViewData["Title"] = "Xác Nhận Xóa Ứng Cử Viên";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card border-danger shadow-sm rounded-4">
+            <div class="card-header bg-danger text-white py-3">
+                <h5 class="fw-bold mb-0">
+                    <i class="bi bi-person-x-fill me-2"></i>Xác Nhận Xóa Ứng Cử Viên
+                </h5>
+            </div>
+            <div class="card-body p-4">
+                <p class="text-danger fw-semibold">
+                    Bạn có chắc chắn muốn xóa ứng cử viên này khỏi hệ thống?
+                </p>
+
+                <div class="d-flex align-items-center gap-3 bg-light p-3 rounded-3 mb-4">
+                    <img src="@(string.IsNullOrEmpty(Model.AvatarUrl) ? "/images/default-avatar.svg" : Model.AvatarUrl)" 
+                         onerror="this.onerror=null;this.src='/images/default-avatar.svg';"
+                         alt="@Model.FullName" 
+                         class="rounded-circle object-fit-cover shadow-sm bg-white" 
+                         style="width: 70px; height: 70px;" />
+                    <div>
+                        <h5 class="fw-bold text-dark mb-1">@Model.FullName</h5>
+                        <div class="small text-muted mb-1">
+                            <strong>Đơn vị:</strong> @(string.IsNullOrEmpty(Model.Organization) ? "Tự do" : Model.Organization)
+                        </div>
+                        <div class="small text-muted">
+                            <strong>Kỳ bầu cử:</strong> @(Model.Election?.Title ?? "N/A")
+                        </div>
+                    </div>
+                </div>
+
+                <form asp-action="Delete" method="post">
+                    <input type="hidden" asp-for="Id" />
+                    <div class="d-flex justify-content-end gap-2">
+                        <a asp-action="Index" class="btn btn-outline-secondary px-4">Hủy bỏ</a>
+                        <button type="submit" class="btn btn-danger px-4 fw-semibold">
+                            <i class="bi bi-trash-fill me-1"></i> Xác Nhận Xóa
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

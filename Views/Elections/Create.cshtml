@@ -1,0 +1,129 @@
+@model Quanlyvatochucbaucu.Models.Election
+@using Quanlyvatochucbaucu.Models
+
+@{
+    ViewData["Title"] = "Tạo Mới Cuộc Bầu Cử";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-header bg-white py-3 border-bottom">
+                <div class="d-flex align-items-center justify-content-between">
+                    <h4 class="fw-bold mb-0 text-primary">
+                        <i class="bi bi-calendar-plus me-2"></i>Thiết Lập Cuộc Bầu Cử Mới
+                    </h4>
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-arrow-left"></i> Quay lại
+                    </a>
+                </div>
+            </div>
+            <div class="card-body p-4">
+                <div class="alert alert-info small border-0 shadow-sm mb-4">
+                    <i class="bi bi-info-circle-fill me-1"></i>
+                    Cuộc bầu cử mới sẽ khởi tạo ở trạng thái <strong>Bản nháp (Draft)</strong>. Sau khi thêm ứng cử viên và danh sách cử tri (nếu chọn Private), bạn bấm <strong>Gửi Admin phê duyệt</strong> để hệ thống kích hoạt lịch tự động.
+                </div>
+
+                <form asp-action="Create" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Title" class="form-label fw-semibold"></label> <span class="text-danger">*</span>
+                        <input asp-for="Title" class="form-control" placeholder="Ví dụ: Bầu Ban cán sự lớp CNTT-K21..." />
+                        <span asp-validation-for="Title" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Description" class="form-label fw-semibold"></label>
+                        <textarea asp-for="Description" class="form-control" rows="4" placeholder="Nhập mục đích, quy định và thông tin chi tiết cuộc bầu cử..."></textarea>
+                        <span asp-validation-for="Description" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label asp-for="StartDate" class="form-label fw-semibold"></label> <span class="text-danger">*</span>
+                            <input asp-for="StartDate" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" type="datetime-local" step="60" />
+                            <span asp-validation-for="StartDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="EndDate" class="form-label fw-semibold"></label> <span class="text-danger">*</span>
+                            <input asp-for="EndDate" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" type="datetime-local" step="60" />
+                            <span asp-validation-for="EndDate" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-4 p-3 rounded-3 bg-light border">
+                        <div class="form-check form-switch">
+                            <input asp-for="IsPrivate" class="form-check-input" type="checkbox" role="switch" id="isPrivateSwitch" />
+                            <label class="form-check-label fw-semibold text-dark" for="isPrivateSwitch">
+                                <i class="bi bi-shield-lock-fill text-primary me-1"></i> Phòng phiếu kín Nội bộ (Private Election)
+                            </label>
+                        </div>
+                        <div class="form-text mt-1">
+                            <strong>Bật (Private):</strong> Chỉ những cử tri nằm trong danh sách (Email / Mã sinh viên / CCCD) do bạn nạp mới nhìn thấy và tham gia bỏ phiếu. Người ngoài hoàn toàn bị chặn kể cả khi có link trực tiếp.<br />
+                            <strong>Tắt (Công khai):</strong> Mọi cử tri đã được xác minh trong hệ thống đều có thể nhìn thấy và bỏ phiếu.
+                        </div>
+
+                        <div id="roomPasscodeGroup" class="mt-3 pt-3 border-top" style="@(Model?.IsPrivate == true ? "" : "display: none;")">
+                            <label asp-for="RoomPasscode" class="form-label fw-semibold"></label> <span class="text-danger">*</span>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="bi bi-key-fill text-warning"></i></span>
+                                <input asp-for="RoomPasscode" id="roomPasscodeInput" type="password" value="@Model?.RoomPasscode" class="form-control" placeholder="Nhập mật khẩu phòng phiếu (ví dụ: CNTTK21@2026)" autocomplete="new-password" />
+                                <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="roomPasscodeInput" aria-label="Hiện hoặc ẩn mật khẩu phòng phiếu">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            </div>
+                            <span asp-validation-for="RoomPasscode" class="text-danger small"></span>
+                            <div class="form-text">Tối thiểu 4 ký tự. Cử tri trong danh sách phải nhập đúng mật khẩu này mới xem được ứng viên và bỏ phiếu.</div>
+                        </div>
+
+                        <div class="mt-3 pt-3 border-top">
+                            <div class="form-check form-switch">
+                                <input asp-for="HideLiveResultsUntilClosed" class="form-check-input" type="checkbox" role="switch" id="hideLiveResultsSwitch" />
+                                <label class="form-check-label fw-semibold text-dark" for="hideLiveResultsSwitch">
+                                    <i class="bi bi-eye-slash-fill text-secondary me-1"></i> Niêm phong kết quả chi tiết cho đến khi đóng hòm phiếu
+                                </label>
+                            </div>
+                            <div class="form-text mt-1">
+                                Nếu bật, trong lúc đang bỏ phiếu cử tri chỉ thấy tổng số người đã đi bầu; số phiếu từng ứng cử viên chỉ mở công khai sau khi kỳ bầu cử kết thúc.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 border-top pt-3">
+                        <a asp-action="Index" class="btn btn-outline-secondary px-4">Hủy bỏ</a>
+                        <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                            <i class="bi bi-check2-circle me-1"></i> Tạo Bản Nháp &amp; Thiết Lập Tiếp
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.initPasswordToggles) {
+                window.initPasswordToggles();
+            }
+            const toggleSwitch = document.getElementById('isPrivateSwitch');
+            const passcodeGroup = document.getElementById('roomPasscodeGroup');
+            const passcodeInput = document.getElementById('roomPasscodeInput');
+            function syncPasscodeVisibility() {
+                if (!toggleSwitch || !passcodeGroup) return;
+                const isPrivate = toggleSwitch.checked;
+                passcodeGroup.style.display = isPrivate ? '' : 'none';
+                if (passcodeInput) {
+                    passcodeInput.required = isPrivate;
+                }
+            }
+            if (toggleSwitch) {
+                toggleSwitch.addEventListener('change', syncPasscodeVisibility);
+                syncPasscodeVisibility();
+            }
+        });
+    </script>
+}

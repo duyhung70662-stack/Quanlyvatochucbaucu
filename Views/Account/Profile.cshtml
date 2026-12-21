@@ -1,0 +1,165 @@
+@model Quanlyvatochucbaucu.Models.ViewModels.ProfileViewModel
+@using Quanlyvatochucbaucu.Models
+@using Quanlyvatochucbaucu.Models.ViewModels
+@{
+    ViewData["Title"] = "Hồ Sơ Cá Nhân & Lịch Sử Bỏ Phiếu";
+    var pwdModel = ViewBag.PasswordModel as ChangePasswordViewModel ?? new ChangePasswordViewModel();
+}
+
+<div class="row g-4">
+    <!-- Left Column: Account Info & Change Password -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 bg-white mb-4">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center gap-3 mb-3 pb-3 border-bottom">
+                    <div class="voter-avatar-initials shadow-sm" style="width: 56px; height: 56px; font-size: 1.2rem; background: linear-gradient(135deg, #1e3c72, #2563eb);">
+                        @(string.IsNullOrEmpty(Model.FullName) ? "U" : char.ToUpperInvariant(Model.FullName[0]).ToString())
+                    </div>
+                    <div>
+                        <h5 class="fw-bold text-dark mb-1">@Model.FullName</h5>
+                        <div class="d-flex flex-wrap gap-1">
+                            @foreach (var r in Model.Roles)
+                            {
+                                <span class="badge @(r == "Admin" ? "bg-danger" : r == "Organizer" ? "bg-primary" : "bg-success")">@r</span>
+                            }
+                            @if (!Model.Roles.Contains("Admin"))
+                            {
+                                <span class="badge @(Model.IsVerified ? "bg-info-subtle text-primary border" : "bg-warning text-dark")">
+                                    @(Model.IsVerified ? "Đã xác minh CCCD" : "Đang chờ xác minh")
+                                </span>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="small d-flex flex-column gap-2 text-secondary">
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted"><i class="bi bi-envelope me-1"></i>Email:</span>
+                        <span class="fw-semibold text-dark">@Model.Email</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted"><i class="bi bi-card-heading me-1"></i>CCCD / Mã định danh:</span>
+                        <span class="fw-semibold font-monospace text-dark">@Model.CitizenId</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted"><i class="bi bi-geo-alt me-1"></i>Đơn vị / Địa chỉ:</span>
+                        <span class="fw-semibold text-dark">@(string.IsNullOrEmpty(Model.Address) ? "Chưa cập nhật" : Model.Address)</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span class="text-muted"><i class="bi bi-calendar-check me-1"></i>Ngày tạo tài khoản:</span>
+                        <span class="fw-semibold text-dark">@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Change Password Form -->
+        <div class="card border-0 shadow-sm rounded-4 bg-white">
+            <div class="card-header bg-white py-3 px-4 border-bottom">
+                <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-key-fill text-primary me-2"></i>Đổi Mật Khẩu Cá Nhân</h6>
+            </div>
+            <div class="card-body p-4">
+                <form asp-action="ChangePassword" method="post">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="All" class="text-danger small mb-2"></div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Mật khẩu hiện tại <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="password" name="CurrentPassword" id="curPwd" class="form-control" required />
+                            <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="curPwd"><i class="bi bi-eye"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Mật khẩu mới (tối thiểu 6 ký tự) <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="password" name="NewPassword" id="newPwd" class="form-control" minlength="6" required />
+                            <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="newPwd"><i class="bi bi-eye"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Nhập lại mật khẩu mới <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <input type="password" name="ConfirmNewPassword" id="cfmPwd" class="form-control" minlength="6" required />
+                            <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="cfmPwd"><i class="bi bi-eye"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary fw-semibold">
+                            <i class="bi bi-shield-check me-1"></i> Cập Nhật Mật Khẩu
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Personal Voting Receipts History -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden h-100">
+            <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-dark">
+                    <i class="bi bi-receipt-cutoff text-success me-2"></i>Lịch Sử Bỏ Phiếu &amp; Biên Nhận Của Tôi (@Model.VoteHistory.Count)
+                </h6>
+                <a asp-controller="Elections" asp-action="VerifyReceipt" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-qr-code-scan me-1"></i> Cổng xác minh
+                </a>
+            </div>
+
+            @if (!Model.VoteHistory.Any())
+            {
+                <div class="p-5 text-center text-muted">
+                    <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                    Bạn chưa tham gia bỏ phiếu ở kỳ bầu cử nào.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Kỳ bầu cử</th>
+                                <th>Thời gian bầu</th>
+                                <th>Mã biên nhận</th>
+                                <th class="text-end pe-4">Kiểm chứng</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.VoteHistory)
+                            {
+                                <tr>
+                                    <td class="ps-4">
+                                        <a asp-controller="Elections" asp-action="Details" asp-route-id="@item.ElectionId" class="fw-semibold text-decoration-none text-dark">
+                                            @item.ElectionTitle
+                                        </a>
+                                        @if (item.IsPrivate)
+                                        {
+                                            <span class="badge bg-dark text-warning ms-1">Private</span>
+                                        }
+                                    </td>
+                                    <td class="text-muted">@item.VotedAtVietnam.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>
+                                        <code class="text-primary fw-semibold">@(item.ReceiptCode.Length > 12 ? item.ReceiptCode[..12] + "..." : item.ReceiptCode)</code>
+                                    </td>
+                                    <td class="text-end pe-4">
+                                        <a asp-controller="Elections" asp-action="VerifyReceipt" asp-route-code="@item.ReceiptCode" class="btn btn-outline-success btn-sm">
+                                            <i class="bi bi-patch-check me-1"></i> Xác thực
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>window.initPasswordToggles();</script>
+}

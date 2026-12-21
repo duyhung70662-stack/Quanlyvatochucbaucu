@@ -1,0 +1,153 @@
+@model Quanlyvatochucbaucu.Models.ViewModels.PaginatedList<Quanlyvatochucbaucu.Models.Candidate>
+
+@{
+    ViewData["Title"] = "Danh Sách Ứng Cử Viên";
+    var currentFilter = ViewData["CurrentFilter"] as string;
+    var currentElectionId = ViewData["CurrentElectionId"] as int?;
+    var electionList = ViewData["ElectionList"] as SelectList;
+    string? currentUserId = ViewBag.CurrentUserId as string;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi bi-people text-primary me-2"></i>Danh Sách Ứng Cử Viên</h2>
+        <p class="text-muted mb-0">Hồ sơ thông tin, tiểu sử và cương lĩnh tranh cử của các ứng viên</p>
+    </div>
+    @if (User.IsInRole("Organizer"))
+    {
+        <a asp-action="Create" asp-route-electionId="@currentElectionId" class="btn btn-primary d-flex align-items-center gap-1 shadow-sm">
+            <i class="bi bi-person-plus-fill"></i> Thêm Ứng Cử Viên
+        </a>
+    }
+</div>
+
+<!-- Search & Filter Bar -->
+<div class="card border-0 shadow-sm rounded-3 mb-4 p-3 bg-white">
+    <form asp-action="Index" method="get" class="row g-2 align-items-center">
+        <div class="col-md-5">
+            <div class="input-group">
+                <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" name="searchString" value="@currentFilter" class="form-control border-start-0" placeholder="Tìm theo tên ứng viên, đơn vị..." />
+            </div>
+        </div>
+        <div class="col-md-4">
+            <select name="electionId" class="form-select" asp-items="electionList">
+                <option value="">-- Tất cả các kỳ bầu cử --</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-secondary flex-grow-1"><i class="bi bi-filter"></i> Lọc</button>
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i> Đặt lại</a>
+        </div>
+    </form>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-warning border-0 shadow-sm text-center py-4">
+        <i class="bi bi-info-circle fs-3 d-block mb-2"></i>
+        Không tìm thấy ứng cử viên nào phù hợp.
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        @foreach (var item in Model)
+        {
+            bool isLocked = item.Election != null && item.Election.IsCandidateLocked;
+            <div class="col-lg-4 col-md-6">
+                <div class="card card-custom border-0 shadow-sm h-100 bg-white">
+                    <div class="card-body p-4 text-center">
+                        <div class="position-relative d-inline-block mb-3">
+                            <img src="@(string.IsNullOrEmpty(item.AvatarUrl) ? "/images/default-avatar.svg" : item.AvatarUrl)" 
+                                 onerror="this.onerror=null;this.src='/images/default-avatar.svg';"
+                                 alt="@item.FullName" 
+                                 class="rounded-circle object-fit-cover shadow-sm border border-3 border-light bg-white" 
+                                 style="width: 110px; height: 110px;" />
+                            <span class="position-absolute bottom-0 end-0 badge bg-primary rounded-pill px-2 py-1 shadow-sm">
+                                #@item.DisplayOrder
+                            </span>
+                        </div>
+
+                        <h5 class="fw-bold text-dark mb-1">
+                            <a asp-action="Details" asp-route-id="@item.Id" class="text-decoration-none text-dark">
+                                @item.FullName
+                            </a>
+                        </h5>
+
+                        <div class="badge bg-light text-primary border small mb-2">
+                            <i class="bi bi-building me-1"></i> @(string.IsNullOrEmpty(item.Organization) ? "Đại biểu tự do" : item.Organization)
+                        </div>
+
+                        <div class="small text-muted mb-2">
+                            <i class="bi bi-box-seam me-1"></i> @(item.Election?.Title ?? "Kỳ bầu cử")
+                        </div>
+
+                        @if (isLocked)
+                        {
+                            <div class="mb-3">
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle small">
+                                    <i class="bi bi-lock-fill me-1"></i> Đã khóa Sửa/Xóa
+                                </span>
+                            </div>
+                        }
+
+                        @if (!string.IsNullOrEmpty(item.CampaignMessage))
+                        {
+                            <p class="small text-secondary line-clamp-2 fst-italic bg-light p-2 rounded-2 mb-3">
+                                "@item.CampaignMessage"
+                            </p>
+                        }
+
+                        <div class="d-flex justify-content-center gap-2 pt-2 border-top">
+                            <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-primary btn-sm px-3">
+                                <i class="bi bi-eye"></i> Xem hồ sơ
+                            </a>
+                            @if (User.IsInRole("Organizer") && item.Election != null && item.Election.OrganizerId == currentUserId)
+                            {
+                                if (isLocked)
+                                {
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" disabled title="Kỳ bầu cử đang chờ duyệt, đã duyệt, đang diễn ra hoặc đã kết thúc — Không thể Sửa/Xóa">
+                                        <i class="bi bi-lock-fill"></i>
+                                    </button>
+                                }
+                                else
+                                {
+                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-secondary btn-sm" title="Chỉnh sửa">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-outline-danger btn-sm" title="Xóa">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <div class="d-flex justify-content-between align-items-center mt-4 p-3 rounded-3 bg-white shadow-sm">
+            <span class="small text-muted">Trang <strong>@Model.PageIndex</strong> / @Model.TotalPages (Tổng @Model.TotalCount ứng cử viên)</span>
+            <div class="btn-group btn-group-sm">
+                <a asp-action="Index"
+                   asp-route-page="@(Model.PageIndex - 1)"
+                   asp-route-electionId="@currentElectionId"
+                   asp-route-searchString="@currentFilter"
+                   class="btn btn-outline-primary @(!Model.HasPreviousPage ? "disabled" : "")">
+                    <i class="bi bi-chevron-left"></i> Trang trước
+                </a>
+                <a asp-action="Index"
+                   asp-route-page="@(Model.PageIndex + 1)"
+                   asp-route-electionId="@currentElectionId"
+                   asp-route-searchString="@currentFilter"
+                   class="btn btn-outline-primary @(!Model.HasNextPage ? "disabled" : "")">
+                    Trang sau <i class="bi bi-chevron-right"></i>
+                </a>
+            </div>
+        </div>
+    }
+}

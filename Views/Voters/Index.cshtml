@@ -1,0 +1,314 @@
+@model Quanlyvatochucbaucu.Models.ViewModels.PaginatedList<Quanlyvatochucbaucu.Models.ApplicationUser>
+
+@{
+    ViewData["Title"] = "Quản Lý Tài Khoản & Cử Tri";
+    var currentFilter = ViewData["CurrentFilter"] as string;
+    var currentStatus = ViewData["CurrentStatus"] as string;
+    int totalVoters = ViewBag.TotalVoters ?? 0;
+    int pendingCount = ViewBag.PendingCount ?? 0;
+    int verifiedCount = ViewBag.VerifiedCount ?? 0;
+    int organizerCount = ViewBag.OrganizerCount ?? 0;
+    int lockedCount = ViewBag.LockedCount ?? 0;
+    var organizerIds = ViewBag.OrganizerIds as HashSet<string> ?? new HashSet<string>();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi bi-person-check-fill text-primary me-2"></i>Quản Lý Tài Khoản, Cử Tri &amp; Ủy Quyền Tổ Chức</h2>
+        <p class="text-muted mb-0">Kiểm tra CCCD để chống buff phiếu và cấp quyền <strong>Organizer</strong> cho Ban Tổ chức đơn vị (lớp học, câu lạc bộ, phòng ban)</p>
+    </div>
+    <a asp-action="AuditLogs" class="btn btn-outline-primary btn-sm fw-semibold">
+        <i class="bi bi-journal-check me-1"></i> Nhật Ký Kiểm Toán (Audit Logs)
+    </a>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3 col-6">
+        <a asp-action="Index" class="text-decoration-none">
+            <div class="card kpi-card @(string.IsNullOrEmpty(currentStatus) ? "kpi-active" : "") border-0 shadow-sm rounded-4 bg-white p-3 border-start border-4 border-primary">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="small text-muted">Tổng tài khoản</div>
+                        <div class="fs-3 fw-bold text-primary">@totalVoters</div>
+                    </div>
+                    <div class="kpi-icon-circle bg-primary bg-opacity-10 text-primary"><i class="bi bi-people"></i></div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3 col-6">
+        <a asp-action="Index" asp-route-filterStatus="Pending" class="text-decoration-none">
+            <div class="card kpi-card @(currentStatus == "Pending" ? "kpi-active" : "") border-0 shadow-sm rounded-4 bg-white p-3 border-start border-4 border-warning">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="small text-muted">Đang chờ duyệt</div>
+                        <div class="fs-3 fw-bold text-warning">@pendingCount</div>
+                    </div>
+                    <div class="kpi-icon-circle bg-warning bg-opacity-15 text-warning"><i class="bi bi-hourglass-split"></i></div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3 col-6">
+        <a asp-action="Index" asp-route-filterStatus="Organizer" class="text-decoration-none">
+            <div class="card kpi-card @(currentStatus == "Organizer" ? "kpi-active" : "") border-0 shadow-sm rounded-4 bg-white p-3 border-start border-4 border-info">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="small text-muted">Người tổ chức (Organizer)</div>
+                        <div class="fs-3 fw-bold text-info">@organizerCount</div>
+                    </div>
+                    <div class="kpi-icon-circle bg-info bg-opacity-10 text-info"><i class="bi bi-award"></i></div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3 col-6">
+        <a asp-action="Index" asp-route-filterStatus="Verified" class="text-decoration-none">
+            <div class="card kpi-card @(currentStatus == "Verified" ? "kpi-active" : "") border-0 shadow-sm rounded-4 bg-white p-3 border-start border-4 border-success">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="small text-muted">Đã xác minh (Hợp lệ)</div>
+                        <div class="fs-3 fw-bold text-success">@verifiedCount</div>
+                    </div>
+                    <div class="kpi-icon-circle bg-success bg-opacity-10 text-success"><i class="bi bi-patch-check"></i></div>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- Search & Filter Bar -->
+<div class="card border-0 shadow-sm rounded-3 mb-4 p-3 bg-white">
+    <form asp-action="Index" method="get" class="row g-2 align-items-center">
+        <div class="col-md-6">
+            <div class="input-group">
+                <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" name="searchString" value="@currentFilter" class="form-control border-start-0" placeholder="Tìm theo họ tên, email, số CCCD hoặc địa chỉ..." />
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select name="filterStatus" class="form-select">
+                <option value="">-- Tất cả trạng thái --</option>
+                <option value="Pending" selected="@(currentStatus == "Pending")">Đang chờ duyệt</option>
+                <option value="Verified" selected="@(currentStatus == "Verified")">Đã xác minh</option>
+                <option value="Organizer" selected="@(currentStatus == "Organizer")">Có quyền Organizer</option>
+                <option value="Locked" selected="@(currentStatus == "Locked")">Đã khóa (@lockedCount)</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-secondary flex-grow-1"><i class="bi bi-filter"></i> Lọc</button>
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i> Đặt lại</a>
+        </div>
+    </form>
+</div>
+
+<!-- Voters Table -->
+<div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden">
+    @if (!Model.Any())
+    {
+        <div class="p-5 text-center text-muted">
+            <i class="bi bi-people fs-1 d-block mb-2"></i>
+            Không tìm thấy tài khoản nào phù hợp với điều kiện lọc.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4">Người dùng</th>
+                        <th>CCCD / Mã định danh</th>
+                        <th>Vai trò &amp; Xác minh</th>
+                        <th>Đã bầu</th>
+                        <th class="text-end pe-4">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{
+                        var avatarPalette = new[] { "#2563eb", "#0891b2", "#059669", "#7c3aed", "#d97706", "#db2777" };
+                    }
+                    @foreach (var voter in Model)
+                    {
+                        bool isOrganizer = organizerIds.Contains(voter.Id);
+                        var nameParts = (voter.FullName ?? voter.Email ?? "U").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                        var initials = nameParts.Length >= 2
+                            ? $"{char.ToUpperInvariant(nameParts[0][0])}{char.ToUpperInvariant(nameParts[^1][0])}"
+                            : $"{char.ToUpperInvariant(nameParts[0][0])}";
+                        var avatarColor = avatarPalette[Math.Abs((voter.Email ?? voter.Id).GetHashCode()) % avatarPalette.Length];
+                        <tr>
+                            <td class="ps-4">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="voter-avatar-initials shadow-sm" style="background-color: @avatarColor;">
+                                        @initials
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold text-dark">
+                                            @voter.FullName
+                                            @if (isOrganizer)
+                                            {
+                                                <span class="badge bg-primary ms-1"><i class="bi bi-award-fill me-1"></i>Organizer</span>
+                                            }
+                                        </div>
+                                        <div class="small text-muted">@voter.Email</div>
+                                        <div class="small text-muted" style="font-size: 0.75rem;">
+                                            @(string.IsNullOrEmpty(voter.Address) ? "" : $"{voter.Address} • ")ĐK: @Quanlyvatochucbaucu.Services.VietnamTime.ToVietnamTime(voter.CreatedAt).ToString("dd/MM/yyyy HH:mm")
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border font-monospace fs-6">
+                                    <i class="bi bi-card-heading text-primary me-1"></i>@voter.CitizenId
+                                </span>
+                            </td>
+                            <td>
+                                @if (!voter.IsActive)
+                                {
+                                    <span class="badge bg-danger"><i class="bi bi-lock-fill me-1"></i>Đã khóa</span>
+                                }
+                                else if (voter.IsVerified)
+                                {
+                                    <span class="badge bg-success"><i class="bi bi-patch-check-fill me-1"></i>Đã duyệt</span>
+                                    @if (!string.IsNullOrEmpty(voter.VerifiedBy))
+                                    {
+                                        <div class="small text-muted mt-1" style="font-size: 0.75rem;">
+                                            Duyệt bởi: @voter.VerifiedBy
+                                        </div>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Chờ duyệt</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border">@voter.VoterTurnouts.Count kỳ</span>
+                            </td>
+                            <td class="text-end pe-4">
+                                <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                                    @if (voter.IsActive && !voter.IsVerified)
+                                    {
+                                        <form asp-action="Approve" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@voter.Id" />
+                                            <button type="submit" class="btn btn-success btn-sm" title="Xác minh & cho phép bỏ phiếu">
+                                                <i class="bi bi-check-lg me-1"></i>Duyệt
+                                            </button>
+                                        </form>
+                                    }
+                                    else if (voter.IsActive && voter.IsVerified && !isOrganizer)
+                                    {
+                                        <form asp-action="Revoke" method="post" class="d-inline"
+                                              data-confirm="Thu hồi quyền bỏ phiếu của cử tri @voter.FullName?"
+                                              data-confirm-title="Thu hồi xác minh cử tri"
+                                              data-confirm-btn="Thu hồi"
+                                              data-confirm-variant="warning">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@voter.Id" />
+                                            <button type="submit" class="btn btn-outline-warning btn-sm" title="Thu hồi duyệt">
+                                                <i class="bi bi-x-circle"></i> Hủy duyệt
+                                            </button>
+                                        </form>
+                                    }
+
+                                    @if (voter.IsActive)
+                                    {
+                                        if (!isOrganizer)
+                                        {
+                                            <form asp-action="GrantOrganizer" method="post" class="d-inline"
+                                                  data-confirm="Cấp quyền Tổ chức bầu cử (Organizer) cho @voter.FullName?"
+                                                  data-confirm-title="Cấp quyền Organizer"
+                                                  data-confirm-btn="Cấp quyền"
+                                                  data-confirm-variant="primary">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@voter.Id" />
+                                                <button type="submit" class="btn btn-outline-primary btn-sm" title="Cấp quyền tạo & tổ chức bầu cử Private">
+                                                    <i class="bi bi-award me-1"></i>Cấp quyền Tổ chức
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <form asp-action="RevokeOrganizer" method="post" class="d-inline"
+                                                  data-confirm="Thu hồi quyền Organizer của @voter.FullName?"
+                                                  data-confirm-title="Thu hồi quyền Organizer"
+                                                  data-confirm-btn="Thu hồi"
+                                                  data-confirm-variant="secondary">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@voter.Id" />
+                                                <button type="submit" class="btn btn-outline-secondary btn-sm" title="Thu hồi quyền Organizer">
+                                                    <i class="bi bi-award"></i> Thu hồi Organizer
+                                                </button>
+                                            </form>
+                                        }
+                                    }
+
+                                    <form asp-action="ToggleActive" method="post" class="d-inline"
+                                          data-confirm="@(voter.IsActive ? $"Khóa tài khoản {voter.FullName}? Người này sẽ không thể bỏ phiếu." : $"Mở khóa tài khoản {voter.FullName}?")"
+                                          data-confirm-title="@(voter.IsActive ? "Khóa tài khoản" : "Mở khóa tài khoản")"
+                                          data-confirm-btn="@(voter.IsActive ? "Khóa" : "Mở khóa")"
+                                          data-confirm-variant="@(voter.IsActive ? "danger" : "primary")">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@voter.Id" />
+                                        @if (voter.IsActive)
+                                        {
+                                            <button type="submit" class="btn btn-outline-secondary btn-sm" title="Khóa tài khoản">
+                                                <i class="bi bi-lock"></i>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <button type="submit" class="btn btn-outline-primary btn-sm" title="Mở khóa tài khoản">
+                                                <i class="bi bi-unlock"></i> Mở khóa
+                                            </button>
+                                        }
+                                    </form>
+
+                                    @if (!voter.VoterTurnouts.Any() && !isOrganizer)
+                                    {
+                                        <form asp-action="Delete" method="post" class="d-inline"
+                                              data-confirm="Xóa vĩnh viễn tài khoản @voter.FullName? Hành động này không thể hoàn tác."
+                                              data-confirm-title="Xóa tài khoản cử tri"
+                                              data-confirm-btn="Xóa vĩnh viễn"
+                                              data-confirm-variant="danger">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@voter.Id" />
+                                            <button type="submit" class="btn btn-outline-danger btn-sm" title="Xóa tài khoản ảo chưa bỏ phiếu">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="card-footer bg-white py-3 px-4 d-flex justify-content-between align-items-center border-top">
+                <span class="small text-muted">Trang <strong>@Model.PageIndex</strong> / @Model.TotalPages (Tổng @Model.TotalCount tài khoản)</span>
+                <div class="btn-group btn-group-sm">
+                    <a asp-action="Index"
+                       asp-route-page="@(Model.PageIndex - 1)"
+                       asp-route-searchString="@currentFilter"
+                       asp-route-filterStatus="@currentStatus"
+                       class="btn btn-outline-primary @(!Model.HasPreviousPage ? "disabled" : "")">
+                        <i class="bi bi-chevron-left"></i> Trước
+                    </a>
+                    <a asp-action="Index"
+                       asp-route-page="@(Model.PageIndex + 1)"
+                       asp-route-searchString="@currentFilter"
+                       asp-route-filterStatus="@currentStatus"
+                       class="btn btn-outline-primary @(!Model.HasNextPage ? "disabled" : "")">
+                        Sau <i class="bi bi-chevron-right"></i>
+                    </a>
+                </div>
+            </div>
+        }
+    }
+</div>

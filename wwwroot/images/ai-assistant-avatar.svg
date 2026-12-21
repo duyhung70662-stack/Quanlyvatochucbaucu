@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Vote Portal AI Assistant Avatar">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3c72" />
+      <stop offset="55%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#0ea5e9" />
+    </linearGradient>
+    <linearGradient id="visorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Circle Background -->
+  <circle cx="64" cy="64" r="62" fill="url(#bgGrad)" />
+  <circle cx="64" cy="64" r="57" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="2" />
+
+  <!-- Subtle Aura Glow -->
+  <circle cx="64" cy="62" r="42" fill="#38bdf8" fill-opacity="0.16" />
+
+  <!-- Antenna -->
+  <line x1="64" y1="18" x2="64" y2="30" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round" />
+  <circle cx="64" cy="15" r="6" fill="url(#goldGrad)" stroke="#ffffff" stroke-width="2" />
+
+  <!-- Side Ear Pods -->
+  <rect x="20" y="50" width="9" height="24" rx="4.5" fill="#cbd5e1" />
+  <rect x="99" y="50" width="9" height="24" rx="4.5" fill="#cbd5e1" />
+
+  <!-- Robot Head -->
+  <rect x="27" y="30" width="74" height="58" rx="22" fill="#ffffff" />
+  <rect x="27" y="30" width="74" height="58" rx="22" fill="none" stroke="#bfdbfe" stroke-width="2" />
+
+  <!-- Visor Screen -->
+  <rect x="35" y="40" width="58" height="32" rx="14" fill="url(#visorGrad)" />
+
+  <!-- Expressive Glowing Eyes -->
+  <ellipse cx="50" cy="56" rx="5.5" ry="7" fill="#38bdf8" />
+  <ellipse cx="78" cy="56" rx="5.5" ry="7" fill="#38bdf8" />
+  <circle cx="48.5" cy="53.5" r="2" fill="#e0f2fe" />
+  <circle cx="76.5" cy="53.5" r="2" fill="#e0f2fe" />
+
+  <!-- Friendly Smile -->
+  <path d="M56 64 Q64 70 72 64" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" />
+
+  <!-- Ballot Checkmark Collar Badge -->
+  <path d="M40 94 C40 88, 88 88, 88 94 L93 111 C74 120, 54 120, 35 111 Z" fill="#eff6ff" />
+  <circle cx="64" cy="100" r="10" fill="url(#goldGrad)" stroke="#ffffff" stroke-width="2" />
+  <path d="M59.5 100 L62.8 103.5 L69 96.5" fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

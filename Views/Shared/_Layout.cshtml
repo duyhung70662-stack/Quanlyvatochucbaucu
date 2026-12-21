@@ -1,0 +1,461 @@
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Caching.Memory
+@using Quanlyvatochucbaucu.Data
+@using Quanlyvatochucbaucu.Models
+@inject ApplicationDbContext LayoutDbContext
+@inject UserManager<ApplicationUser> LayoutUserManager
+@inject IMemoryCache LayoutCache
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var isHomePage = currentController.Equals("Home", StringComparison.OrdinalIgnoreCase) && currentAction.Equals("Index", StringComparison.OrdinalIgnoreCase);
+
+    int pendingVotersCount = 0;
+    int pendingApprovalsCount = 0;
+    if (User.IsInRole("Admin"))
+    {
+        (pendingVotersCount, pendingApprovalsCount) = await LayoutCache.GetOrCreateAsync("admin_nav_counts", async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(15);
+            var adminUsers = await LayoutUserManager.GetUsersInRoleAsync("Admin");
+            var adminIds = adminUsers.Select(a => a.Id).ToHashSet();
+            var pVoters = await LayoutDbContext.Users.CountAsync(u => !u.IsVerified && u.IsActive && !adminIds.Contains(u.Id));
+            var pApprovals = await LayoutDbContext.Elections.CountAsync(e => e.ApprovalStatus == ElectionApprovalStatus.PendingApproval);
+            return (pVoters, pApprovals);
+        });
+    }
+
+    bool isVerifyReceiptPage = currentController.Equals("Elections", StringComparison.OrdinalIgnoreCase)
+        && currentAction.Equals("VerifyReceipt", StringComparison.OrdinalIgnoreCase);
+    bool isAuditLogsPage = currentController.Equals("Voters", StringComparison.OrdinalIgnoreCase)
+        && currentAction.Equals("AuditLogs", StringComparison.OrdinalIgnoreCase);
+
+    string? parentLabel = (isVerifyReceiptPage, isAuditLogsPage, currentController) switch
+    {
+        (true, _, _) => "Tra cứu Biên nhận",
+        (_, true, _) => "Nhật ký Kiểm toán",
+        (_, _, "Elections") => "Kỳ bầu cử",
+        (_, _, "Candidates") => "Ứng cử viên",
+        (_, _, "Voters") => "Quản lý Cử tri",
+        (_, _, "Account") => "Tài khoản",
+        (_, _, "Home") when !isHomePage => ViewData["Title"]?.ToString(),
+        _ => null
+    };
+}
+<!DOCTYPE html>
+<html lang="vi" data-bs-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Hệ Thống Quản Lý & Tổ Chức Bầu Cử</title>
+    <script>
+        (function () {
+            try {
+                var savedTheme = localStorage.getItem('vp_theme');
+                if (savedTheme === 'dark' || savedTheme === 'light') {
+                    document.documentElement.setAttribute('data-bs-theme', savedTheme);
+                }
+            } catch (e) { }
+        })();
+    </script>
+    <script type="importmap"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Quanlyvatochucbaucu.styles.css" asp-append-version="true" />
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            --accent-color: #2563eb;
+            --vp-bg: #f4f7fb;
+            --vp-surface: #ffffff;
+            --vp-border: #e2e8f0;
+        }
+        body {
+            background-color: var(--vp-bg);
+            font-family: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            letter-spacing: -0.01em;
+        }
+        .navbar-custom {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 2px 14px rgba(15, 23, 42, 0.06);
+            border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+            position: sticky;
+            top: 0;
+            z-index: 1030;
+        }
+        .navbar-brand {
+            font-weight: 800;
+            color: #1e3c72 !important;
+            letter-spacing: -0.4px;
+        }
+        .navbar-custom .navbar-nav .nav-link {
+            font-weight: 500;
+            font-size: 0.92rem;
+            white-space: nowrap;
+            color: #475569 !important;
+            padding: 0.45rem 0.68rem !important;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .navbar-custom .navbar-nav .nav-link:hover,
+        .navbar-custom .navbar-nav .nav-link.active {
+            color: #2563eb !important;
+            background-color: #eff6ff;
+            font-weight: 600;
+        }
+        .navbar-custom .navbar-nav .nav-link.active {
+            box-shadow: inset 0 -2px 0 #2563eb;
+        }
+        .badge-admin {
+            background: linear-gradient(45deg, #dc3545, #fd7e14);
+            color: #fff;
+        }
+        .badge-voter {
+            background: linear-gradient(45deg, #198754, #20c997);
+            color: #fff;
+        }
+        .card-custom {
+            border: 1px solid var(--vp-border);
+            border-radius: 14px;
+            box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+            transition: transform 0.22s ease, box-shadow 0.22s ease;
+        }
+        .card-custom:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.12);
+        }
+        @@keyframes pulseLive {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+        .live-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #ef4444;
+            animation: pulseLive 1.4s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body>
+    <header class="sticky-top" style="z-index: 1030;">
+        <nav class="navbar navbar-expand-lg navbar-custom py-2">
+            <div class="container">
+                <a class="navbar-brand d-flex align-items-center gap-2" asp-area="" asp-controller="Home" asp-action="Index">
+                    <span class="d-inline-flex p-2 bg-primary text-white rounded-3">
+                        <i class="bi bi-box-seam-fill fs-5"></i>
+                    </span>
+                    <span>
+                        <span class="d-block lh-1 fs-5">VOTE PORTAL</span>
+                        <small class="text-muted fw-normal fs-7" style="font-size: 0.75rem;">Hệ thống Bầu cử &amp; Trưng cầu</small>
+                    </span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar"
+                        aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="mainNavbar">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3 gap-1">
+                        <li class="nav-item">
+                            <a class="nav-link @(isHomePage ? "active" : "")"
+                               asp-area="" asp-controller="Home" asp-action="Index">
+                                <i class="bi bi-house-door me-1"></i> Trang chủ
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link d-inline-flex align-items-center @(currentController.Equals("Elections", StringComparison.OrdinalIgnoreCase) && !isVerifyReceiptPage ? "active" : "")"
+                               asp-area="" asp-controller="Elections" asp-action="Index">
+                                <i class="bi bi-calendar2-check me-1"></i> Kỳ bầu cử
+                                @if (User.IsInRole("Admin") && pendingApprovalsCount > 0)
+                                {
+                                    <span class="badge rounded-pill bg-warning text-dark ms-1" title="@pendingApprovalsCount cuộc bầu cử chờ duyệt">@pendingApprovalsCount</span>
+                                }
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(currentController.Equals("Candidates", StringComparison.OrdinalIgnoreCase) ? "active" : "")"
+                               asp-area="" asp-controller="Candidates" asp-action="Index">
+                                <i class="bi bi-people me-1"></i> Ứng cử viên
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @(isVerifyReceiptPage ? "active" : "")"
+                               asp-area="" asp-controller="Elections" asp-action="VerifyReceipt">
+                                <i class="bi bi-qr-code-scan me-1"></i> Tra cứu Biên nhận
+                            </a>
+                        </li>
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link d-inline-flex align-items-center @(currentController.Equals("Voters", StringComparison.OrdinalIgnoreCase) && !isAuditLogsPage ? "active" : "")"
+                                   asp-area="" asp-controller="Voters" asp-action="Index">
+                                    <i class="bi bi-person-check me-1"></i> Quản lý Cử tri
+                                    @if (pendingVotersCount > 0)
+                                    {
+                                        <span class="badge rounded-pill bg-danger ms-1" title="@pendingVotersCount cử tri đang chờ duyệt">@pendingVotersCount</span>
+                                    }
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(isAuditLogsPage ? "active" : "")"
+                                   asp-area="" asp-controller="Voters" asp-action="AuditLogs">
+                                    <i class="bi bi-journal-check me-1"></i> Nhật ký
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" id="themeToggleBtn" class="btn btn-light btn-sm rounded-circle border d-flex align-items-center justify-content-center"
+                                style="width: 34px; height: 34px;" title="Chuyển chế độ Sáng / Tối" aria-label="Chuyển giao diện sáng tối">
+                            <i id="themeToggleIcon" class="bi bi-moon-stars-fill text-primary"></i>
+                        </button>
+                        <partial name="_LoginPartial" />
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container my-4 flex-grow-1">
+        @if (!isHomePage && !string.IsNullOrEmpty(parentLabel))
+        {
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb bg-white px-3 py-2 rounded-3 shadow-sm border small mb-0">
+                    <li class="breadcrumb-item">
+                        <a asp-controller="Home" asp-action="Index" class="text-decoration-none">
+                            <i class="bi bi-house-door me-1"></i>Trang chủ
+                        </a>
+                    </li>
+                    @if (currentAction.Equals("Index", StringComparison.OrdinalIgnoreCase) || isVerifyReceiptPage || isAuditLogsPage || currentController.Equals("Home", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <li class="breadcrumb-item active fw-semibold" aria-current="page">@parentLabel</li>
+                    }
+                    else
+                    {
+                        <li class="breadcrumb-item">
+                            @if (currentController.Equals("Account", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <span class="text-muted">@parentLabel</span>
+                            }
+                            else
+                            {
+                                <a asp-controller="@currentController" asp-action="Index" class="text-decoration-none">@parentLabel</a>
+                            }
+                        </li>
+                        <li class="breadcrumb-item active fw-semibold" aria-current="page">@ViewData["Title"]</li>
+                    }
+                </ol>
+            </nav>
+        }
+
+        <!-- Toast Notification Container (tự ẩn sau 4.5 giây) -->
+        @if (TempData["SuccessMessage"] != null || TempData["ErrorMessage"] != null)
+        {
+            <div class="toast-container position-fixed top-0 end-0 p-3 vp-toast-container" style="z-index: 1085; margin-top: 64px;">
+                @if (TempData["SuccessMessage"] != null)
+                {
+                    <div class="toast vp-toast align-items-center text-bg-success border-0 shadow-lg rounded-3 overflow-hidden" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="4500">
+                        <div class="d-flex">
+                            <div class="toast-body d-flex align-items-center gap-2 fw-medium">
+                                <i class="bi bi-check-circle-fill fs-5"></i>
+                                <span>@TempData["SuccessMessage"]</span>
+                            </div>
+                            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Đóng"></button>
+                        </div>
+                        <div class="vp-toast-progress"></div>
+                    </div>
+                }
+                @if (TempData["ErrorMessage"] != null)
+                {
+                    <div class="toast vp-toast align-items-center text-bg-danger border-0 shadow-lg rounded-3 overflow-hidden" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="5500">
+                        <div class="d-flex">
+                            <div class="toast-body d-flex align-items-center gap-2 fw-medium">
+                                <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+                                <span>@TempData["ErrorMessage"]</span>
+                            </div>
+                            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Đóng"></button>
+                        </div>
+                        <div class="vp-toast-progress"></div>
+                    </div>
+                }
+            </div>
+        }
+        <main role="main" class="pb-4">
+            @RenderBody()
+        </main>
+    </div>
+
+    <!-- Footer chuyên nghiệp -->
+    <footer class="site-footer mt-auto border-top">
+        <div class="container py-4">
+            <div class="row g-4 align-items-center">
+                <div class="col-lg-5">
+                    <div class="d-flex align-items-center gap-2 mb-2">
+                        <span class="d-inline-flex p-2 bg-primary text-white rounded-3 shadow-sm">
+                            <i class="bi bi-box-seam-fill"></i>
+                        </span>
+                        <div>
+                            <div class="fw-bold text-dark lh-1">VOTE PORTAL</div>
+                            <small class="text-muted">Hệ thống Quản lý &amp; Tổ chức Bầu cử Điện tử</small>
+                        </div>
+                    </div>
+                    <p class="small text-muted mb-0">
+                        Nền tảng bầu cử trực tuyến bảo mật theo chuẩn <strong>Secret Ballot</strong>, hỗ trợ phòng phiếu kín nội bộ (Private + Passcode) và trợ lý AI đối chiếu hồ sơ trung lập.
+                    </p>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="fw-semibold small text-uppercase text-secondary mb-2">Điều hướng nhanh</div>
+                    <ul class="list-unstyled small mb-0 d-flex flex-column gap-1">
+                        <li><a asp-controller="Home" asp-action="Index" class="text-decoration-none text-muted footer-link"><i class="bi bi-chevron-right me-1"></i>Trang chủ</a></li>
+                        <li><a asp-controller="Elections" asp-action="Index" class="text-decoration-none text-muted footer-link"><i class="bi bi-chevron-right me-1"></i>Kỳ bầu cử</a></li>
+                        <li><a asp-controller="Candidates" asp-action="Index" class="text-decoration-none text-muted footer-link"><i class="bi bi-chevron-right me-1"></i>Ứng cử viên</a></li>
+                        <li><a asp-controller="Elections" asp-action="VerifyReceipt" class="text-decoration-none text-muted footer-link"><i class="bi bi-chevron-right me-1"></i>Tra cứu Biên nhận QR</a></li>
+                        <li><a asp-controller="Home" asp-action="Privacy" class="text-decoration-none text-muted footer-link"><i class="bi bi-chevron-right me-1"></i>Nguyên tắc bảo mật</a></li>
+                    </ul>
+                </div>
+                <div class="col-6 col-lg-4">
+                    <div class="fw-semibold small text-uppercase text-secondary mb-2">Cam kết công nghệ</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-2 px-2">
+                            <i class="bi bi-shield-lock-fill me-1"></i>Phiếu kín 100%
+                        </span>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle py-2 px-2">
+                            <i class="bi bi-qr-code me-1"></i>Biên nhận QR
+                        </span>
+                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle py-2 px-2">
+                            <i class="bi bi-broadcast me-1"></i>SignalR Live
+                        </span>
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle py-2 px-2">
+                            <i class="bi bi-stars me-1"></i>Gemini AI Trung lập
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="border-top mt-3 pt-3 d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted">
+                <span>&copy; @Quanlyvatochucbaucu.Services.VietnamTime.Now.Year Vote Portal — Quản Lý &amp; Tổ Chức Bầu Cử Trực Tuyến.</span>
+                <span>Phân quyền đa lớp: RBAC • Ownership • ABAC</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modal xác nhận dùng chung (thay hộp thoại confirm() mặc định) -->
+    <div class="modal fade" id="globalConfirmModal" tabindex="-1" aria-labelledby="globalConfirmModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h5 class="modal-title fw-bold d-flex align-items-center gap-2" id="globalConfirmModalTitle">
+                        <i id="globalConfirmModalIcon" class="bi bi-question-circle-fill text-primary"></i>
+                        <span id="globalConfirmModalHeading">Xác nhận thao tác</span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body text-secondary py-3" id="globalConfirmModalBody">
+                    Bạn có chắc chắn muốn thực hiện thao tác này?
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Hủy bỏ</button>
+                    <button type="button" id="globalConfirmModalProceedBtn" class="btn btn-primary px-4 fw-semibold">Xác nhận</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (User.Identity != null && User.Identity.IsAuthenticated)
+    {
+        <!-- Modal xác nhận đăng xuất -->
+        <div class="modal fade" id="logoutConfirmModal" tabindex="-1" aria-labelledby="logoutConfirmModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow rounded-4">
+                    <div class="modal-header border-bottom-0 pb-0">
+                        <h5 class="modal-title fw-bold text-dark" id="logoutConfirmModalLabel">
+                            <i class="bi bi-box-arrow-right text-danger me-2"></i>Xác nhận đăng xuất
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body text-secondary py-3">
+                        Bạn có chắc chắn muốn đăng xuất khỏi tài khoản <strong>@User.Identity.Name</strong> không?
+                    </div>
+                    <div class="modal-footer border-top-0 pt-0">
+                        <button type="button" class="btn btn-outline-secondary px-3" data-bs-dismiss="modal">Ở lại</button>
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-danger px-4 fw-semibold">
+                                <i class="bi bi-box-arrow-right me-1"></i> Đăng xuất
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Floating Circular AI Chat Assistant -->
+    <div id="aiChatWidget" class="ai-chat-widget" data-user-key="@(User.Identity?.IsAuthenticated == true ? User.Identity.Name : "guest")">
+        <div id="aiChatPanel" class="ai-chat-panel shadow-lg d-none" role="dialog" aria-label="Trợ lý AI Bầu cử">
+            <div class="ai-chat-header d-flex align-items-center justify-content-between px-3 py-2 text-white">
+                <div class="d-flex align-items-center gap-2">
+                    <img src="~/images/ai-assistant-avatar.svg" alt="Vote Portal AI" class="ai-chat-avatar-sm rounded-circle border border-2 border-white" />
+                    <div>
+                        <div class="fw-bold lh-sm" style="font-size: 0.95rem;">Trợ Lý AI Bầu Cử</div>
+                        <div class="opacity-75" style="font-size: 0.72rem;">Trung lập • Giải đáp &amp; Tra cứu nhanh</div>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    <button type="button" id="aiChatClearBtn" class="btn btn-sm text-white-50 p-1" title="Làm mới đoạn chat">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </button>
+                    <button type="button" id="aiChatCloseBtn" class="btn btn-sm text-white p-1" title="Thu gọn khung chat" aria-label="Đóng">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="aiChatMessages" class="ai-chat-messages p-3"></div>
+
+            <div class="ai-chat-suggestions px-3 pb-2 d-flex flex-wrap gap-1">
+                <button type="button" class="btn btn-light btn-sm border rounded-pill ai-quick-prompt" data-prompt="Hiện có những kỳ bầu cử nào đang diễn ra?">
+                    Kỳ đang diễn ra?
+                </button>
+                <button type="button" class="btn btn-light btn-sm border rounded-pill ai-quick-prompt" data-prompt="Cách bỏ phiếu kín và nhận mã biên nhận như thế nào?">
+                    Cách bỏ phiếu kín?
+                </button>
+                <button type="button" class="btn btn-light btn-sm border rounded-pill ai-quick-prompt" data-prompt="Phòng phiếu Private và Passcode hoạt động ra sao?">
+                    Phòng Private?
+                </button>
+            </div>
+
+            <form id="aiChatForm" class="ai-chat-input-bar p-2 border-top bg-white d-flex align-items-center gap-2">
+                @Html.AntiForgeryToken()
+                <input type="text" id="aiChatInput" class="form-control form-control-sm border-0 bg-light rounded-pill px-3 py-2"
+                       placeholder="Hỏi về kỳ bầu cử, ứng viên, cách bỏ phiếu..." maxlength="1000" autocomplete="off" />
+                <button type="submit" id="aiChatSendBtn" class="btn btn-primary btn-sm rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                        style="width: 36px; height: 36px;" title="Gửi câu hỏi">
+                    <i class="bi bi-send-fill"></i>
+                </button>
+            </form>
+        </div>
+
+        <button type="button" id="aiChatLauncherBtn" class="ai-chat-launcher" aria-label="Mở khung chat Trợ lý AI" title="Chat với Trợ lý AI Vote Portal">
+            <img src="~/images/ai-assistant-avatar.svg" alt="Trợ lý AI" class="ai-chat-launcher-img" />
+            <span class="ai-chat-online-dot" aria-hidden="true"></span>
+        </button>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

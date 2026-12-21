@@ -1,0 +1,137 @@
+@model Quanlyvatochucbaucu.Models.Candidate
+
+@{
+    ViewData["Title"] = "Hồ Sơ Ứng Viên - " + Model.FullName;
+    bool isLocked = Model.Election != null && Model.Election.IsCandidateLocked;
+    string? currentUserId = ViewBag.CurrentUserId as string;
+    bool isOwnerOrganizer = User.IsInRole("Organizer") && Model.Election != null && Model.Election.OrganizerId == currentUserId;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white mb-4">
+            <div class="bg-primary text-white p-4" style="background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);">
+                <div class="d-flex flex-column flex-md-row align-items-center gap-4">
+                    <img src="@(string.IsNullOrEmpty(Model.AvatarUrl) ? "/images/default-avatar.svg" : Model.AvatarUrl)" 
+                         onerror="this.onerror=null;this.src='/images/default-avatar.svg';"
+                         alt="@Model.FullName" 
+                         class="rounded-circle object-fit-cover shadow border border-4 border-white bg-white" 
+                         style="width: 140px; height: 140px;" />
+                    <div class="text-center text-md-start">
+                        <div class="d-inline-flex align-items-center gap-2 mb-2 flex-wrap">
+                            <span class="badge bg-warning text-dark fw-bold px-3 py-1">Ứng viên #@Model.DisplayOrder</span>
+                            <span class="badge bg-light text-dark">
+                                <i class="bi bi-box-seam me-1"></i> @(Model.Election?.Title ?? "Kỳ bầu cử")
+                            </span>
+                            @if (isLocked)
+                            {
+                                <span class="badge bg-danger text-white">
+                                    <i class="bi bi-lock-fill me-1"></i> Đã khóa chỉnh sửa
+                                </span>
+                            }
+                        </div>
+                        <h2 class="fw-bold mb-1">@Model.FullName</h2>
+                        <p class="fs-6 opacity-90 mb-0">
+                            <i class="bi bi-building me-1"></i> @(string.IsNullOrEmpty(Model.Organization) ? "Đại biểu độc lập" : Model.Organization)
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-body p-4 p-md-5">
+                @if (isOwnerOrganizer && isLocked)
+                {
+                    <div class="alert alert-warning d-flex align-items-center gap-2 border-0 shadow-sm mb-4">
+                        <i class="bi bi-shield-lock-fill fs-4 text-danger"></i>
+                        <div class="small">
+                            <strong>Hồ sơ ứng cử viên đã được khóa cứng:</strong> Cuộc bầu cử đang chờ Admin phê duyệt, đã được duyệt, đang diễn ra hoặc đã kết thúc nên không thể Sửa/Xóa ứng cử viên.
+                        </div>
+                    </div>
+                }
+
+                <!-- Cương lĩnh hành động -->
+                @if (!string.IsNullOrEmpty(Model.CampaignMessage))
+                {
+                    <div class="mb-4 p-4 rounded-3 border-start border-4 border-warning bg-warning bg-opacity-10">
+                        <h5 class="fw-bold text-dark mb-2">
+                            <i class="bi bi-chat-quote-fill text-warning me-2"></i>Chương Trình / Thông Điệp Hành Động
+                        </h5>
+                        <p class="text-secondary mb-0 fs-6 fst-italic" style="white-space: pre-line;">
+                            "@Model.CampaignMessage"
+                        </p>
+                    </div>
+                }
+
+                <!-- Tóm tắt trung lập bằng AI (Cache sẵn trong DB, độ trễ 0) -->
+                @if (!string.IsNullOrWhiteSpace(Model.AiSummary))
+                {
+                    <div class="mb-4 p-4 rounded-3 border border-primary-subtle bg-primary bg-opacity-10">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <h5 class="fw-bold text-primary mb-0">
+                                <i class="bi bi-stars me-2"></i>Tóm Tắt Nhanh Bằng AI (Trung Lập)
+                            </h5>
+                            <span class="badge bg-white text-primary border border-primary-subtle">
+                                <i class="bi bi-database-check me-1"></i>Đã kiểm duyệt / Lưu sẵn
+                            </span>
+                        </div>
+                        <ul class="mb-0 ps-3 text-dark" style="line-height: 1.75;">
+                            @foreach (var line in Model.AiSummary.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                            {
+                                <li>@line.TrimStart('-', '*', '•', ' ')</li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                <!-- Tiểu sử quá trình công tác -->
+                <div class="mb-4">
+                    <h5 class="fw-bold text-primary mb-3">
+                        <i class="bi bi-file-earmark-person me-2"></i>Tiểu Sử &amp; Quá Trình Công Tác Chi Tiết
+                    </h5>
+                    <div class="p-3 bg-light rounded-3 text-secondary" style="white-space: pre-line; line-height: 1.7;">
+                        @(string.IsNullOrEmpty(Model.Biography) ? "Chưa cập nhật tiểu sử chi tiết." : Model.Biography)
+                    </div>
+                </div>
+
+                <!-- Thông tin thêm -->
+                <div class="row g-3 py-3 border-top border-bottom mb-4 small text-muted">
+                    <div class="col-md-6">
+                        <strong>Kỳ bầu cử:</strong> 
+                        <a asp-controller="Elections" asp-action="Details" asp-route-id="@Model.ElectionId" class="text-primary text-decoration-none">
+                            @(Model.Election?.Title ?? "Xem kỳ bầu cử")
+                        </a>
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Ngày đăng ký:</strong> @Quanlyvatochucbaucu.Services.VietnamTime.ToVietnamTime(Model.CreatedAt).ToString("dd/MM/yyyy HH:mm") (UTC+7)
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center">
+                    <a asp-action="Index" asp-route-electionId="@Model.ElectionId" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left me-1"></i> Quay lại Danh sách Ứng viên
+                    </a>
+                    @if (isOwnerOrganizer)
+                    {
+                        if (isLocked)
+                        {
+                            <span class="btn btn-outline-secondary disabled">
+                                <i class="bi bi-lock-fill me-1"></i> Sửa / Xóa đã khóa
+                            </span>
+                        }
+                        else
+                        {
+                            <div class="btn-group">
+                                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">
+                                    <i class="bi bi-pencil me-1"></i> Chỉnh sửa
+                                </a>
+                                <a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-outline-danger">
+                                    <i class="bi bi-trash me-1"></i> Xóa
+                                </a>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

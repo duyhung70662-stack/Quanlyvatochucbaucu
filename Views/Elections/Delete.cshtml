@@ -1,0 +1,45 @@
+@model Quanlyvatochucbaucu.Models.Election
+
+@{
+    ViewData["Title"] = "Xác Nhận Xóa Kỳ Bầu Cử";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card border-danger shadow-sm rounded-4">
+            <div class="card-header bg-danger text-white py-3">
+                <h5 class="fw-bold mb-0">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Xác Nhận Xóa Kỳ Bầu Cử
+                </h5>
+            </div>
+            <div class="card-body p-4">
+                <p class="text-danger fw-semibold">
+                    Cảnh báo: Hành động này sẽ xóa hoàn toàn kỳ bầu cử và tất cả dữ liệu ứng viên, điểm danh và phiếu bầu liên quan!
+                </p>
+
+                <div class="bg-light p-3 rounded-3 mb-4">
+                    <h5 class="fw-bold text-dark mb-2">@Model.Title</h5>
+                    <div class="small text-muted mb-1">
+                        <strong>Thời gian:</strong> @Model.StartDate.ToString("dd/MM/yyyy HH:mm") - @Model.EndDate.ToString("dd/MM/yyyy HH:mm")
+                    </div>
+                    <div class="small text-muted mb-1">
+                        <strong>Ứng viên liên quan:</strong> @Model.Candidates.Count người
+                    </div>
+                    <div class="small text-muted">
+                        <strong>Lượt cử tri đã bỏ phiếu:</strong> @Model.VoterTurnouts.Count lượt
+                    </div>
+                </div>
+
+                <form asp-action="Delete" method="post">
+                    <input type="hidden" asp-for="Id" />
+                    <div class="d-flex justify-content-end gap-2">
+                        <a asp-action="Index" class="btn btn-outline-secondary px-4">Hủy bỏ</a>
+                        <button type="submit" class="btn btn-danger px-4 fw-semibold">
+                            <i class="bi bi-trash-fill me-1"></i> Xác Nhận Xóa
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

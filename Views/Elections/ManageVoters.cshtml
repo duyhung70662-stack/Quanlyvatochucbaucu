@@ -1,0 +1,151 @@
+@model Quanlyvatochucbaucu.Models.Election
+@using Quanlyvatochucbaucu.Models
+
+@{
+    ViewData["Title"] = "Danh Sách Cử Tri Phòng Phiếu Kín";
+    bool isEditable = Model.IsEditableByOrganizer;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">
+            <i class="bi bi-shield-lock-fill text-primary me-2"></i>Danh Sách Cử Tri Private (@Model.AllowedVoters.Count)
+        </h2>
+        <p class="text-muted mb-0">Cuộc bầu cử: <strong>@Model.Title</strong></p>
+    </div>
+    <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-primary">
+        <i class="bi bi-arrow-left me-1"></i> Quay lại Chi tiết Cuộc bầu cử
+    </a>
+</div>
+
+@if (!isEditable)
+{
+    <div class="alert alert-warning border-0 shadow-sm mb-4">
+        <i class="bi bi-lock-fill me-2"></i>
+        <strong>Danh sách đã khóa chỉnh sửa:</strong> Cuộc bầu cử đang ở trạng thái <strong>@Model.ApprovalStatus</strong>, không thể thêm hoặc xóa cử tri nữa.
+    </div>
+}
+
+<div class="row g-4">
+    @if (isEditable)
+    {
+        <div class="col-lg-5">
+            <!-- Form 1: Thêm từng cử tri -->
+            <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h6 class="fw-bold mb-0 text-primary"><i class="bi bi-person-plus-fill me-2"></i>Thêm Từng Cử Tri</h6>
+                </div>
+                <div class="card-body p-4">
+                    <form asp-action="AddAllowedVoter" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="electionId" value="@Model.Id" />
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Email hoặc CCCD / Mã sinh viên <span class="text-danger">*</span></label>
+                            <input type="text" name="identifier" class="form-control" placeholder="Ví dụ: voter1@voting.local hoặc 001099000002" required />
+                            <div class="form-text">Hệ thống tự động khớp theo Email hoặc Số CCCD/Mã định danh khi cử tri đăng nhập.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Họ tên / Ghi chú (tùy chọn)</label>
+                            <input type="text" name="note" class="form-control" placeholder="Ví dụ: Nguyễn Văn A - Tổ 1" />
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary fw-semibold">
+                                <i class="bi bi-plus-circle me-1"></i> Thêm Vào Phòng Phiếu
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Form 2: Nạp hàng loạt -->
+            <div class="card border-0 shadow-sm rounded-4 bg-white">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h6 class="fw-bold mb-0 text-success"><i class="bi bi-file-earmark-spreadsheet-fill me-2"></i>Nạp Danh Sách Hàng Loạt</h6>
+                </div>
+                <div class="card-body p-4">
+                    <form asp-action="BulkImportAllowedVoters" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="electionId" value="@Model.Id" />
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold small">Dán danh sách Email / Mã sinh viên / CCCD</label>
+                            <textarea name="bulkIdentifiers" class="form-control font-monospace small" rows="5"
+                                      placeholder="sv01@cnttk21.edu.vn&#10;sv02@cnttk21.edu.vn&#10;001099000002"></textarea>
+                            <div class="form-text">Mỗi người 1 dòng hoặc ngăn cách bằng dấu phẩy / chấm phẩy.</div>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-success fw-semibold">
+                                <i class="bi bi-upload me-1"></i> Nạp Hàng Loạt
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="@(isEditable ? "col-lg-7" : "col-12")">
+        <div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden">
+            <div class="card-header bg-white py-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-list-check me-2"></i>Danh Sách Cử Tri Được Mời</h6>
+                <span class="badge bg-primary rounded-pill">@Model.AllowedVoters.Count thành viên</span>
+            </div>
+
+            @if (!Model.AllowedVoters.Any())
+            {
+                <div class="p-5 text-center text-muted">
+                    <i class="bi bi-person-lines-fill fs-1 d-block mb-2"></i>
+                    Chưa có cử tri nào được thêm vào phòng phiếu kín này.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">#</th>
+                                <th>Email / Mã định danh</th>
+                                <th>Ghi chú</th>
+                                @if (isEditable)
+                                {
+                                    <th class="text-end pe-4">Xóa</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{ int stt = 1; }
+                            @foreach (var av in Model.AllowedVoters.OrderBy(a => a.Id))
+                            {
+                                <tr>
+                                    <td class="ps-4 text-muted small">@stt</td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border font-monospace">@av.Identifier</span>
+                                    </td>
+                                    <td class="small text-secondary">@(string.IsNullOrEmpty(av.Note) ? "—" : av.Note)</td>
+                                    @if (isEditable)
+                                    {
+                                        <td class="text-end pe-4">
+                                            <form asp-action="RemoveAllowedVoter" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@av.Id" />
+                                                <button type="submit" class="btn btn-outline-danger btn-sm" title="Xóa khỏi danh sách">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </td>
+                                    }
+                                </tr>
+                                stt++;
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

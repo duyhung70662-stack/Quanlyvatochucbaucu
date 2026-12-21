@@ -1,0 +1,108 @@
+@model Quanlyvatochucbaucu.Models.ViewModels.VerifyReceiptViewModel
+@using Quanlyvatochucbaucu.Models
+@{
+    ViewData["Title"] = "Tra Cứu & Xác Minh Mã Biên Nhận";
+}
+
+<div class="row justify-content-center my-3">
+    <div class="col-xl-7 col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white mb-4">
+            <div class="p-4 text-white" style="background: linear-gradient(135deg, #0f172a 0%, #1e3c72 60%, #2563eb 100%);">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="p-3 rounded-4 bg-white bg-opacity-15">
+                        <i class="bi bi-qr-code-scan fs-2 text-warning"></i>
+                    </span>
+                    <div>
+                        <span class="badge bg-warning text-dark mb-1">Cổng Kiểm Chứng Phiếu Kín</span>
+                        <h3 class="fw-bold mb-1">Xác Minh Biên Nhận Bỏ Phiếu</h3>
+                        <p class="small opacity-85 mb-0">
+                            Nhập mã biên nhận 32 ký tự hoặc quét mã QR trên biên nhận cử tri để kiểm tra phiếu của bạn đã được ghi nhận hợp lệ.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-body p-4 p-md-5">
+                <form asp-action="VerifyReceipt" method="get" class="mb-4">
+                    <label for="receiptInput" class="form-label fw-semibold text-dark">Mã biên nhận điện tử (`ReceiptCode`)</label>
+                    <div class="input-group input-group-lg">
+                        <span class="input-group-text bg-light text-primary"><i class="bi bi-receipt-cutoff"></i></span>
+                        <input type="text" id="receiptInput" name="code" value="@Model.QueryCode"
+                               class="form-control font-monospace"
+                               placeholder="Ví dụ: 8F3A9C1D4E2B..." required />
+                        <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                            <i class="bi bi-search me-1"></i> Kiểm tra
+                        </button>
+                    </div>
+                    <div class="form-text">Không phân biệt chữ hoa / chữ thường.</div>
+                </form>
+
+                @if (Model.Searched)
+                {
+                    if (Model.Found)
+                    {
+                        <div class="p-4 rounded-4 border border-2 border-success bg-success bg-opacity-10">
+                            <div class="d-flex align-items-center gap-3 mb-3 pb-3 border-bottom border-success border-opacity-25">
+                                <span class="p-2 px-3 rounded-circle bg-success text-white">
+                                    <i class="bi bi-patch-check-fill fs-3"></i>
+                                </span>
+                                <div>
+                                    <h5 class="fw-bold text-success mb-0">BIÊN NHẬN HỢP LỆ — ĐÃ GHI NHẬN TRONG HỆ THỐNG</h5>
+                                    <span class="small text-secondary">Lượt bỏ phiếu này đã được xác thực và niêm phong an toàn.</span>
+                                </div>
+                            </div>
+
+                            <div class="row g-3 small">
+                                <div class="col-sm-5 text-muted">Mã biên nhận:</div>
+                                <div class="col-sm-7 fw-bold font-monospace text-dark text-break">@Model.ReceiptCode</div>
+
+                                <div class="col-sm-5 text-muted">Thuộc kỳ bầu cử:</div>
+                                <div class="col-sm-7 fw-semibold text-dark">
+                                    @Model.ElectionTitle
+                                    @if (Model.IsPrivateElection)
+                                    {
+                                        <span class="badge bg-dark text-warning ms-1"><i class="bi bi-shield-lock-fill me-1"></i>Private</span>
+                                    }
+                                </div>
+
+                                <div class="col-sm-5 text-muted">Thời điểm ghi nhận (UTC+7):</div>
+                                <div class="col-sm-7 fw-semibold text-dark">@Model.VotedAtVietnam?.ToString("dd/MM/yyyy HH:mm:ss")</div>
+
+                                <div class="col-sm-5 text-muted">Định danh cử tri (đã che):</div>
+                                <div class="col-sm-7 font-monospace text-secondary">@Model.MaskedVoterHint</div>
+
+                                <div class="col-sm-5 text-muted">Nội dung lá phiếu bầu:</div>
+                                <div class="col-sm-7">
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                        <i class="bi bi-incognito me-1"></i>Bảo mật ẩn danh 100% (Secret Ballot)
+                                    </span>
+                                </div>
+                            </div>
+
+                            @if (Model.ElectionId.HasValue && !Model.IsPrivateElection)
+                            {
+                                <div class="mt-3 pt-3 border-top border-success border-opacity-25 text-end">
+                                    <a asp-action="Details" asp-route-id="@Model.ElectionId" class="btn btn-outline-success btn-sm fw-semibold">
+                                        <i class="bi bi-box-arrow-up-right me-1"></i> Mở trang Kỳ bầu cử
+                                    </a>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="p-4 rounded-4 border border-danger bg-danger bg-opacity-10 d-flex align-items-start gap-3">
+                            <i class="bi bi-x-octagon-fill fs-2 text-danger"></i>
+                            <div>
+                                <h6 class="fw-bold text-danger mb-1">Không Tìm Thấy Mã Biên Nhận</h6>
+                                <p class="small text-secondary mb-0">
+                                    Mã <code class="fw-bold">@Model.QueryCode</code> không tồn tại trong sổ điểm danh bỏ phiếu. Vui lòng kiểm tra lại từng ký tự hoặc mở mục <a asp-controller="Account" asp-action="Profile" class="fw-semibold">Hồ sơ của tôi</a> để xem danh sách biên nhận đã cấp.
+                                </p>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>

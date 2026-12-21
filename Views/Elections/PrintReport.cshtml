@@ -1,0 +1,135 @@
+@model Quanlyvatochucbaucu.Models.Election
+@using Quanlyvatochucbaucu.Models
+@using Quanlyvatochucbaucu.Models.ViewModels
+@{
+    ViewData["Title"] = "Biên Bản Kiểm Phiếu - " + Model.Title;
+    int totalVotes = ViewBag.TotalVotes ?? 0;
+    DateTime generatedAt = ViewBag.ReportGeneratedAt ?? DateTime.Now;
+    var leaderboard = ViewBag.Leaderboard as List<CandidateStandingItem> ?? new List<CandidateStandingItem>();
+    int maxVotes = leaderboard.Any() ? leaderboard.Max(x => x.VoteCount) : 0;
+    var effectiveStatus = Model.EffectiveStatus;
+}
+
+<style>
+    @@media print {
+        header, footer, nav, .no-print, .ai-chat-widget {
+            display: none !important;
+        }
+        body, .card {
+            background: #ffffff !important;
+            color: #000000 !important;
+            box-shadow: none !important;
+        }
+        .container {
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+    }
+</style>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
+    <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Quay lại Kỳ bầu cử
+    </a>
+    <div class="d-flex gap-2">
+        <a asp-action="ExportResultsCsv" asp-route-id="@Model.Id" class="btn btn-outline-success btn-sm fw-semibold">
+            <i class="bi bi-filetype-csv me-1"></i> Tải File Excel (.CSV)
+        </a>
+        <button type="button" onclick="window.print()" class="btn btn-primary btn-sm fw-semibold">
+            <i class="bi bi-printer-fill me-1"></i> In Biên Bản / Lưu PDF
+        </button>
+    </div>
+</div>
+
+<div class="card border shadow-sm rounded-4 bg-white p-4 p-md-5">
+    <div class="text-center mb-4 pb-3 border-bottom">
+        <div class="fw-bold text-uppercase small">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+        <div class="fw-semibold small mb-3">Độc lập - Tự do - Hạnh phúc</div>
+        <h3 class="fw-bold text-uppercase text-dark mb-1">BIÊN BẢN TỔNG HỢP KẾT QUẢ KIỂM PHIẾU ĐIỆN TỬ</h3>
+        <div class="text-secondary fw-semibold">Kỳ bầu cử: @Model.Title</div>
+    </div>
+
+    <div class="row g-3 small mb-4">
+        <div class="col-md-6">
+            <div><strong>Mã kỳ bầu cử:</strong> #@Model.Id (@(Model.IsPrivate ? "Phòng phiếu kín nội bộ - Private" : "Công khai - Public"))</div>
+            <div><strong>Đơn vị tổ chức:</strong> @(Model.Organizer?.FullName ?? Model.CreatedBy ?? "Ban Quản trị Hệ thống")</div>
+            <div><strong>Trạng thái hiện tại:</strong> @(effectiveStatus == ElectionStatus.Closed ? "Đã đóng hòm phiếu (Chốt kết quả)" : "Bản tạm tính trước khi đóng hòm phiếu")</div>
+        </div>
+        <div class="col-md-6">
+            <div><strong>Thời gian mở phiếu:</strong> @Model.StartDate.ToString("dd/MM/yyyy HH:mm")</div>
+            <div><strong>Thời gian đóng phiếu:</strong> @Model.EndDate.ToString("dd/MM/yyyy HH:mm")</div>
+            <div><strong>Thời điểm lập biên bản (UTC+7):</strong> @generatedAt.ToString("dd/MM/yyyy HH:mm:ss")</div>
+        </div>
+    </div>
+
+    <div class="p-3 rounded-3 bg-light border mb-4">
+        <div class="row text-center g-2">
+            <div class="col-4 border-end">
+                <div class="small text-muted">Số ứng cử viên</div>
+                <div class="fs-4 fw-bold text-dark">@Model.Candidates.Count</div>
+            </div>
+            <div class="col-4 border-end">
+                <div class="small text-muted">Cử tri điểm danh bỏ phiếu</div>
+                <div class="fs-4 fw-bold text-primary">@Model.VoterTurnouts.Count</div>
+            </div>
+            <div class="col-4">
+                <div class="small text-muted">Tổng số phiếu hợp lệ</div>
+                <div class="fs-4 fw-bold text-success">@totalVotes</div>
+            </div>
+        </div>
+    </div>
+
+    <h6 class="fw-bold text-uppercase mb-2">Kết quả kiểm phiếu chi tiết theo xếp hạng:</h6>
+    <div class="table-responsive mb-5">
+        <table class="table table-bordered align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th class="text-center" style="width: 8%;">Hạng</th>
+                    <th class="text-center" style="width: 10%;">Số TT</th>
+                    <th style="width: 30%;">Họ và tên ứng cử viên</th>
+                    <th style="width: 24%;">Đơn vị / Tổ chức</th>
+                    <th class="text-center" style="width: 12%;">Số phiếu</th>
+                    <th class="text-center" style="width: 16%;">Tỷ lệ / Ghi chú</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    int rank = 1;
+                }
+                @foreach (var item in leaderboard)
+                {
+                    bool isWinner = effectiveStatus == ElectionStatus.Closed && item.VoteCount > 0 && item.VoteCount == maxVotes;
+                    <tr>
+                        <td class="text-center fw-bold">@rank</td>
+                        <td class="text-center">#@item.DisplayOrder</td>
+                        <td class="fw-semibold">@item.FullName</td>
+                        <td>@(string.IsNullOrEmpty(item.Organization) ? "Độc lập" : item.Organization)</td>
+                        <td class="text-center fw-bold">@item.VoteCount</td>
+                        <td class="text-center">
+                            @item.Percentage%
+                            @if (isWinner)
+                            {
+                                <span class="badge bg-warning text-dark ms-1">Đắc cử</span>
+                            }
+                        </td>
+                    </tr>
+                    rank++;
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="row text-center small mt-4 pt-3">
+        <div class="col-6">
+            <div class="fw-bold text-uppercase">ĐẠI DIỆN ĐƠN VỊ TỔ CHỨC</div>
+            <div class="text-muted fst-italic mb-5">(Ký, ghi rõ họ tên)</div>
+            <div class="fw-semibold mt-4">@(Model.Organizer?.FullName ?? Model.CreatedBy ?? "")</div>
+        </div>
+        <div class="col-6">
+            <div class="fw-bold text-uppercase">XÁC NHẬN HỆ THỐNG VOTE PORTAL</div>
+            <div class="text-muted fst-italic mb-5">(Trích xuất tự động từ Hòm phiếu ẩn danh SHA-256)</div>
+            <div class="fw-semibold mt-4">@(Model.ApprovedBy ?? "Ban Quản trị")</div>
+        </div>
+    </div>
+</div>

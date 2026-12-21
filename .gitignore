@@ -1,0 +1,15 @@
+## Visual Studio / .NET Ignore
+.vs/
+bin/
+obj/
+publish/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.PublishSettings
+Properties/PublishProfiles/*.pubxml.user
+
+## Secrets & Local Production Overrides
+appsettings.Production.json
+.env

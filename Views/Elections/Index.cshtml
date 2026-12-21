@@ -1,0 +1,293 @@
+@model Quanlyvatochucbaucu.Models.ViewModels.PaginatedList<Quanlyvatochucbaucu.Models.Election>
+@using Quanlyvatochucbaucu.Models
+
+@{
+    ViewData["Title"] = "Quản Lý Kỳ Bầu Cử";
+    var currentFilter = ViewData["CurrentFilter"] as string;
+    var currentStatus = ViewData["CurrentStatus"] as ElectionStatus?;
+    var currentApproval = ViewData["CurrentApprovalStatus"] as ElectionApprovalStatus?;
+    bool onlyMine = ViewData["OnlyMine"] is bool b && b;
+    string? currentUserId = ViewBag.CurrentUserId as string;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi bi-calendar2-check text-primary me-2"></i>Danh Sách Cuộc Bầu Cử</h2>
+        <p class="text-muted mb-0">Hỗ trợ cả Bầu cử Công khai &amp; Phòng phiếu kín Ủy quyền (Private Election)</p>
+    </div>
+    @if (User.IsInRole("Organizer"))
+    {
+        <a asp-action="Create" class="btn btn-primary d-flex align-items-center gap-1 shadow-sm">
+            <i class="bi bi-plus-circle"></i> Tạo Cuộc Bầu Cử Mới
+        </a>
+    }
+</div>
+
+<!-- Quick Tabs -->
+@if (User.IsInRole("Admin") || User.IsInRole("Organizer"))
+{
+    <ul class="nav nav-pills mb-3 gap-2">
+        <li class="nav-item">
+            <a class="nav-link @(!currentApproval.HasValue && !onlyMine ? "active" : "bg-white border")" asp-action="Index">
+                Tất cả (@Model.TotalCount)
+            </a>
+        </li>
+        @if (User.IsInRole("Admin"))
+        {
+            <li class="nav-item">
+                <a class="nav-link @(currentApproval == ElectionApprovalStatus.PendingApproval ? "active" : "bg-white border")"
+                   asp-action="Index" asp-route-approvalStatus="@ElectionApprovalStatus.PendingApproval">
+                    <i class="bi bi-hourglass-split me-1"></i> Chờ phê duyệt
+                </a>
+            </li>
+        }
+        @if (User.IsInRole("Organizer"))
+        {
+            <li class="nav-item">
+                <a class="nav-link @(onlyMine ? "active" : "bg-white border")"
+                   asp-action="Index" asp-route-onlyMine="true">
+                    <i class="bi bi-folder-check me-1"></i> Cuộc bầu cử của tôi
+                </a>
+            </li>
+        }
+    </ul>
+}
+
+<!-- Search & Filter Bar -->
+<div class="card border-0 shadow-sm rounded-3 mb-4 p-3 bg-white">
+    <form asp-action="Index" method="get" class="row g-2 align-items-center">
+        <div class="col-md-4">
+            <div class="input-group">
+                <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                <input type="text" name="searchString" value="@currentFilter" class="form-control border-start-0" placeholder="Tìm theo tên hoặc mô tả..." />
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select name="status" class="form-select" asp-items="@(new SelectList(Html.GetEnumSelectList<ElectionStatus>(), "Value", "Text", currentStatus.HasValue ? ((int)currentStatus.Value).ToString() : null))">
+                <option value="">-- Trạng thái chạy --</option>
+            </select>
+        </div>
+        @if (User.IsInRole("Admin") || User.IsInRole("Organizer"))
+        {
+            <div class="col-md-2">
+                <select name="approvalStatus" class="form-select" asp-items="@(new SelectList(Html.GetEnumSelectList<ElectionApprovalStatus>(), "Value", "Text", currentApproval.HasValue ? ((int)currentApproval.Value).ToString() : null))">
+                    <option value="">-- Phê duyệt --</option>
+                </select>
+            </div>
+        }
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-secondary flex-grow-1"><i class="bi bi-filter"></i> Lọc</button>
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i> Đặt lại</a>
+        </div>
+    </form>
+</div>
+
+<!-- Elections Cards -->
+@if (!Model.Any())
+{
+    <div class="alert alert-warning border-0 shadow-sm text-center py-4">
+        <i class="bi bi-info-circle fs-3 d-block mb-2"></i>
+        Không tìm thấy cuộc bầu cử nào phù hợp với quyền truy cập hoặc bộ lọc của bạn.
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        @foreach (var item in Model)
+        {
+            var effectiveStatus = item.EffectiveStatus;
+            bool isOwner = !string.IsNullOrEmpty(currentUserId) && item.OrganizerId == currentUserId;
+            var nowTime = Quanlyvatochucbaucu.Services.VietnamTime.Now;
+            var totalDurationSec = Math.Max(1.0, (item.EndDate - item.StartDate).TotalSeconds);
+            double elapsedPct = effectiveStatus == ElectionStatus.Closed
+                ? 100
+                : effectiveStatus == ElectionStatus.Draft
+                    ? 0
+                    : Math.Clamp((nowTime - item.StartDate).TotalSeconds / totalDurationSec * 100.0, 0, 100);
+            string timeNote;
+            if (effectiveStatus == ElectionStatus.Closed)
+            {
+                timeNote = "Đã đóng hòm phiếu";
+            }
+            else if (effectiveStatus == ElectionStatus.Draft)
+            {
+                var untilStart = item.StartDate - nowTime;
+                timeNote = untilStart.TotalDays >= 1
+                    ? $"Mở sau {(int)untilStart.TotalDays} ngày {untilStart.Hours} giờ"
+                    : untilStart.TotalMinutes > 0
+                        ? $"Mở sau {(int)untilStart.TotalHours} giờ {untilStart.Minutes} phút"
+                        : "Chờ kích hoạt";
+            }
+            else
+            {
+                var rem = item.EndDate - nowTime;
+                timeNote = rem.TotalDays >= 1
+                    ? $"Còn {(int)rem.TotalDays} ngày {rem.Hours} giờ"
+                    : rem.TotalMinutes > 0
+                        ? $"Còn {(int)rem.TotalHours} giờ {rem.Minutes} phút"
+                        : "Sắp kết thúc";
+            }
+
+            <div class="col-lg-6">
+                <div class="card card-custom border-0 shadow-sm h-100 @(item.IsPrivate ? "border-top border-3 border-warning" : "border-top border-3 border-primary")">
+                    <div class="card-body p-4 d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                            @{
+                                string badgeClass = effectiveStatus switch
+                                {
+                                    ElectionStatus.Active => "bg-success text-white",
+                                    ElectionStatus.Draft => "bg-secondary text-white",
+                                    ElectionStatus.Paused => "bg-warning text-dark",
+                                    ElectionStatus.Closed => "bg-dark text-white",
+                                    _ => "bg-info text-dark"
+                                };
+                                string statusText = effectiveStatus switch
+                                {
+                                    ElectionStatus.Active => "Đang diễn ra",
+                                    ElectionStatus.Draft => "Chưa bắt đầu",
+                                    ElectionStatus.Paused => "Tạm dừng",
+                                    ElectionStatus.Closed => "Đã kết thúc",
+                                    _ => effectiveStatus.ToString()
+                                };
+                                string approvalBadge = item.ApprovalStatus switch
+                                {
+                                    ElectionApprovalStatus.Draft => "bg-light text-secondary border",
+                                    ElectionApprovalStatus.PendingApproval => "bg-warning text-dark",
+                                    ElectionApprovalStatus.Approved => "bg-info-subtle text-primary border border-primary-subtle",
+                                    ElectionApprovalStatus.Rejected => "bg-danger text-white",
+                                    _ => "bg-light text-dark"
+                                };
+                                string approvalText = item.ApprovalStatus switch
+                                {
+                                    ElectionApprovalStatus.Draft => "Bản nháp",
+                                    ElectionApprovalStatus.PendingApproval => "Chờ Admin duyệt",
+                                    ElectionApprovalStatus.Approved => "Đã duyệt",
+                                    ElectionApprovalStatus.Rejected => "Bị từ chối",
+                                    _ => ""
+                                };
+                            }
+                            <div class="d-flex align-items-center gap-1 flex-wrap">
+                                @if (item.IsPrivate)
+                                {
+                                    <span class="badge bg-dark text-warning border px-2 py-1" title="Phòng phiếu kín nội bộ">
+                                        <i class="bi bi-shield-lock-fill me-1"></i>Private
+                                    </span>
+                                    @if (!string.IsNullOrEmpty(item.RoomPasscode))
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1" title="Yêu cầu Mật khẩu phòng phiếu">
+                                            <i class="bi bi-key-fill me-1"></i>Passcode
+                                        </span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="badge bg-light text-primary border px-2 py-1">
+                                        <i class="bi bi-globe me-1"></i>Công khai
+                                    </span>
+                                }
+                                <span class="badge @badgeClass px-2 py-1">@statusText</span>
+                                @if (User.IsInRole("Admin") || isOwner)
+                                {
+                                    <span class="badge @approvalBadge px-2 py-1">@approvalText</span>
+                                }
+                            </div>
+                            <small class="text-muted">
+                                <i class="bi bi-clock-history me-1"></i> @item.StartDate.ToString("dd/MM/yyyy HH:mm")
+                            </small>
+                        </div>
+
+                        <h4 class="card-title fw-bold text-dark mt-2 mb-2">
+                            <a asp-action="Details" asp-route-id="@item.Id" class="text-decoration-none text-dark">
+                                @item.Title
+                            </a>
+                        </h4>
+
+                        <p class="text-muted small line-clamp-2 mb-3">
+                            @(string.IsNullOrEmpty(item.Description) ? "Không có mô tả chi tiết." : item.Description)
+                        </p>
+
+                        <!-- Thanh tiến độ thời gian -->
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center small mb-1">
+                                <span class="text-muted"><i class="bi bi-hourglass-split me-1"></i>Tiến độ thời gian</span>
+                                <span class="fw-semibold @(effectiveStatus == ElectionStatus.Active ? "text-success" : effectiveStatus == ElectionStatus.Closed ? "text-secondary" : "text-primary")">@timeNote</span>
+                            </div>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar @(effectiveStatus == ElectionStatus.Active ? "bg-success" : effectiveStatus == ElectionStatus.Closed ? "bg-secondary" : "bg-primary")"
+                                     role="progressbar"
+                                     style="width: @Math.Round(elapsedPct, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                            </div>
+                        </div>
+
+                        <div class="p-3 bg-light rounded-3 mb-3 mt-auto">
+                            <div class="row g-2 text-center">
+                                <div class="col-4 border-end">
+                                    <div class="fw-bold text-primary fs-5">@item.Candidates.Count</div>
+                                    <div class="text-muted small">Ứng viên</div>
+                                </div>
+                                <div class="col-4 border-end">
+                                    <div class="fw-bold text-success fs-5">@item.VoterTurnouts.Count</div>
+                                    <div class="text-muted small">Đã bầu</div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="fw-bold text-dark fs-5">@(item.IsPrivate ? item.AllowedVoters.Count.ToString() : "∞")</div>
+                                    <div class="text-muted small">@(item.IsPrivate ? "Cử tri mời" : "Công khai")</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center pt-2 border-top flex-wrap gap-2">
+                            <div class="text-muted small">
+                                <i class="bi bi-calendar-event me-1"></i> Hạn: @item.EndDate.ToString("dd/MM/yyyy HH:mm")
+                            </div>
+                            <div class="btn-group btn-group-sm">
+                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-primary">
+                                    <i class="bi bi-eye"></i> Xem chi tiết
+                                </a>
+                                @if (isOwner && item.IsEditableByOrganizer)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-secondary" title="Chỉnh sửa">
+                                        <i class="bi bi-pencil"></i> Sửa
+                                    </a>
+                                }
+                                @if ((User.IsInRole("Admin") || (isOwner && item.IsEditableByOrganizer)) && !item.VoterTurnouts.Any())
+                                {
+                                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-outline-danger" title="Xóa">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <div class="d-flex justify-content-between align-items-center mt-4 p-3 rounded-3 bg-white shadow-sm">
+            <span class="small text-muted">Trang <strong>@Model.PageIndex</strong> / @Model.TotalPages (Tổng @Model.TotalCount kỳ bầu cử)</span>
+            <div class="btn-group btn-group-sm">
+                <a asp-action="Index"
+                   asp-route-page="@(Model.PageIndex - 1)"
+                   asp-route-searchString="@currentFilter"
+                   asp-route-status="@currentStatus"
+                   asp-route-approvalStatus="@currentApproval"
+                   asp-route-onlyMine="@onlyMine"
+                   class="btn btn-outline-primary @(!Model.HasPreviousPage ? "disabled" : "")">
+                    <i class="bi bi-chevron-left"></i> Trang trước
+                </a>
+                <a asp-action="Index"
+                   asp-route-page="@(Model.PageIndex + 1)"
+                   asp-route-searchString="@currentFilter"
+                   asp-route-status="@currentStatus"
+                   asp-route-approvalStatus="@currentApproval"
+                   asp-route-onlyMine="@onlyMine"
+                   class="btn btn-outline-primary @(!Model.HasNextPage ? "disabled" : "")">
+                    Trang sau <i class="bi bi-chevron-right"></i>
+                </a>
+            </div>
+        </div>
+    }
+}
