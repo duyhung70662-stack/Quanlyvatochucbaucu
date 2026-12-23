@@ -16,22 +16,12 @@ namespace Quanlyvatochucbaucu
         {
             var builder = WebApplication.CreateBuilder(args);
 
-            // Cấu hình Database Connection (Mặc định SQL Server LocalDB trên máy, hỗ trợ SQLite siêu nhẹ trên Docker/VPS)
-            var dbProvider = builder.Configuration["DatabaseProvider"] ?? "SqlServer";
+            // Cấu hình Database Connection (SQL Server)
             var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
                 ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
-            {
-                if (string.Equals(dbProvider, "Sqlite", StringComparison.OrdinalIgnoreCase))
-                {
-                    options.UseSqlite(connectionString);
-                }
-                else
-                {
-                    options.UseSqlServer(connectionString);
-                }
-            });
+                options.UseSqlServer(connectionString));
 
             builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
@@ -117,15 +107,8 @@ namespace Quanlyvatochucbaucu
                 try
                 {
                     var context = services.GetRequiredService<ApplicationDbContext>();
-                    // Tự động tạo / cập nhật database phù hợp theo Provider
-                    if (context.Database.IsSqlite())
-                    {
-                        await context.Database.EnsureCreatedAsync();
-                    }
-                    else
-                    {
-                        await context.Database.MigrateAsync();
-                    }
+                    // Tự động tạo / cập nhật database nếu cần
+                    await context.Database.MigrateAsync();
                     await DbInitializer.InitializeAsync(services);
                 }
                 catch (Exception ex)
