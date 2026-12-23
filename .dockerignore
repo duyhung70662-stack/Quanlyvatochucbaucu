@@ -1,0 +1,10 @@
+.vs/
+.git/
+bin/
+obj/
+publish/
+*.user
+*.suo
+*.PublishSettings
+appsettings.Production.json
+.env

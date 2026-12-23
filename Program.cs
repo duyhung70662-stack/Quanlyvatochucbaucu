@@ -130,7 +130,10 @@ namespace Quanlyvatochucbaucu
                 app.UseHsts();
             }
 
-            app.UseHttpsRedirection();
+            if (!string.Equals(Environment.GetEnvironmentVariable("DISABLE_HTTPS_REDIRECT"), "true", StringComparison.OrdinalIgnoreCase))
+            {
+                app.UseHttpsRedirection();
+            }
             app.UseRouting();
             app.UseRateLimiter();
             app.UseSession();
