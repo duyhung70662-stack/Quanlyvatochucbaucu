@@ -17,6 +17,6 @@ ENV DISABLE_HTTPS_REDIRECT=true
 ENV TZ=Asia/Ho_Chi_Minh
 
 COPY --from=build /app/publish .
-RUN mkdir -p /app/wwwroot/uploads/candidates
+RUN mkdir -p /app/wwwroot/uploads/candidates /app/data
 
 ENTRYPOINT ["dotnet", "Quanlyvatochucbaucu.dll"]
