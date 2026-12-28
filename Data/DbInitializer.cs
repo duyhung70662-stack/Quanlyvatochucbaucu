@@ -7,6 +7,7 @@ namespace Quanlyvatochucbaucu.Data
 {
     public static class DbInitializer
     {
+        // Chạy tự động mỗi lần khởi động ứng dụng để đảm bảo có đủ Role, tài khoản mẫu và dữ liệu minh họa
         public static async Task InitializeAsync(IServiceProvider serviceProvider)
         {
             var context = serviceProvider.GetRequiredService<ApplicationDbContext>();
@@ -187,7 +188,7 @@ namespace Quanlyvatochucbaucu.Data
                 var election2 = new Election
                 {
                     Title = "Bầu cử Ban Chấp hành Đoàn Thanh niên Nhiệm kỳ 2026",
-                    Description = "Đại hội đại biểu đoàn tụ thanh niên trí thức, bầu chọn những cán bộ Đoàn bản lĩnh, năng động, dám nghĩ dám làm vì thế hệ trẻ và công nghệ số.",
+                    Description = "Đại hội đại biểu đoàn viên thanh niên trí thức, bầu chọn những cán bộ Đoàn bản lĩnh, năng động, dám nghĩ dám làm vì thế hệ trẻ và công nghệ số.",
                     StartDate = Services.VietnamTime.Now.AddDays(-1),
                     EndDate = Services.VietnamTime.Now.AddDays(5),
                     Status = ElectionStatus.Active,
@@ -227,7 +228,7 @@ namespace Quanlyvatochucbaucu.Data
                     AiSummary = seedProfiles["Nguyễn Hoàng Nam"].Summary,
                     AiSummaryUpdatedAt = DateTime.UtcNow,
                     CampaignMessage = "Kiến tạo môi trường sống an lành, nâng cao chất lượng dịch vụ công và bảo vệ tối đa quyền lợi chính đáng của nhân dân.",
-                    AvatarUrl = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
+                    AvatarUrl = "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=400&q=80",
                     DisplayOrder = 1,
                     CreatedAt = DateTime.UtcNow
                 };
@@ -428,8 +429,35 @@ namespace Quanlyvatochucbaucu.Data
             {
                 await context.SaveChangesAsync();
             }
+
+            // Sửa dữ liệu mẫu cũ đã lưu sẵn trong DB (ảnh đại diện ứng viên nam & lỗi chính tả mô tả kỳ Đoàn Thanh niên)
+            bool repairedSeedData = false;
+            var namCandidate = context.Candidates.FirstOrDefault(c =>
+                c.FullName == "Nguyễn Hoàng Nam" &&
+                c.AvatarUrl != null &&
+                c.AvatarUrl.Contains("photo-1534528741775-53994a69daeb"));
+            if (namCandidate != null)
+            {
+                namCandidate.AvatarUrl = "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=400&q=80";
+                repairedSeedData = true;
+            }
+
+            var typoElections = context.Elections
+                .Where(e => e.Description != null && e.Description.Contains("đoàn tụ thanh niên trí thức"))
+                .ToList();
+            foreach (var te in typoElections)
+            {
+                te.Description = te.Description!.Replace("đoàn tụ thanh niên trí thức", "đoàn viên thanh niên trí thức");
+                repairedSeedData = true;
+            }
+
+            if (repairedSeedData)
+            {
+                await context.SaveChangesAsync();
+            }
         }
 
+        // Tập dữ liệu tiểu sử đầy đủ + bản tóm tắt AI mẫu cho các ứng cử viên khởi tạo ban đầu
         private static Dictionary<string, (string Bio, string Summary)> GetEnrichedSeedProfiles()
         {
             return new Dictionary<string, (string Bio, string Summary)>(StringComparer.OrdinalIgnoreCase)

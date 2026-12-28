@@ -5,8 +5,10 @@ namespace Quanlyvatochucbaucu.Services
     /// </summary>
     public static class VietnamTime
     {
+        // Độ lệch múi giờ Việt Nam (UTC+7)
         private static readonly TimeSpan VietnamOffset = TimeSpan.FromHours(7);
 
+        // Lấy thời điểm hiện tại theo giờ Việt Nam (không phụ thuộc múi giờ máy chủ VPS/hosting)
         public static DateTime Now => DateTime.SpecifyKind(DateTime.UtcNow.Add(VietnamOffset), DateTimeKind.Unspecified);
 
         /// <summary>
@@ -14,6 +16,7 @@ namespace Quanlyvatochucbaucu.Services
         /// </summary>
         public static DateTime ToVietnamTime(DateTime utcFromDbOrMemory)
         {
+            // Quy đổi theo Kind: nếu là giờ Local của server thì chuyển về UTC trước rồi cộng 7 tiếng
             return utcFromDbOrMemory.Kind switch
             {
                 DateTimeKind.Local => DateTime.SpecifyKind(utcFromDbOrMemory.ToUniversalTime().Add(VietnamOffset), DateTimeKind.Unspecified),
@@ -26,6 +29,7 @@ namespace Quanlyvatochucbaucu.Services
         /// </summary>
         public static long ToUnixTimeMilliseconds(DateTime vietnamDateTime)
         {
+            // Trả về số mili-giây Unix để bộ đếm ngược JavaScript trên giao diện không bị lỗi NaN
             var unspecified = DateTime.SpecifyKind(vietnamDateTime, DateTimeKind.Unspecified);
             return new DateTimeOffset(unspecified, VietnamOffset).ToUnixTimeMilliseconds();
         }

@@ -14,6 +14,7 @@ namespace Quanlyvatochucbaucu.Services
             string? actorEmail = null);
     }
 
+    // Dịch vụ ghi nhận Nhật ký kiểm toán (Audit Log) cho mọi thao tác quản trị, duyệt phiếu và bầu cử
     public class AuditLogService : IAuditLogService
     {
         private readonly ApplicationDbContext _context;
@@ -33,10 +34,12 @@ namespace Quanlyvatochucbaucu.Services
             string? actorId = null,
             string? actorEmail = null)
         {
+            // Tự động lấy email người thao tác và địa chỉ IP từ HTTP request hiện tại (nếu có)
             var httpCtx = _httpContextAccessor.HttpContext;
             var resolvedEmail = actorEmail ?? httpCtx?.User?.Identity?.Name ?? "System";
             var ip = httpCtx?.Connection?.RemoteIpAddress?.ToString();
 
+            // Tạo bản ghi nhật ký và cắt ngắn chuỗi để không vượt giới hạn cột trong CSDL
             var entry = new AuditLog
             {
                 ActorId = actorId,
@@ -49,6 +52,7 @@ namespace Quanlyvatochucbaucu.Services
                 CreatedAt = DateTime.UtcNow
             };
 
+            // Lưu nhật ký vào bảng AuditLogs
             _context.AuditLogs.Add(entry);
             await _context.SaveChangesAsync();
         }

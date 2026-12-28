@@ -33,6 +33,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Candidates
+        // Danh sách ứng cử viên: hỗ trợ lọc theo kỳ bầu cử, tìm kiếm, phân trang và ẩn ứng viên thuộc phòng Private chưa được phép xem
         [AllowAnonymous]
         public async Task<IActionResult> Index(int? electionId, string? searchString, int page = 1)
         {
@@ -101,6 +102,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Candidates/Details/5
+        // Xem chi tiết hồ sơ ứng cử viên (kiểm tra quyền truy cập phòng Private & đã mở khóa Passcode chưa)
         [AllowAnonymous]
         public async Task<IActionResult> Details(int? id)
         {
@@ -132,12 +134,14 @@ namespace Quanlyvatochucbaucu.Controllers
                 currentUser = await _userManager.GetUserAsync(User);
             }
 
+            // Chặn xem trực tiếp ứng viên thuộc phòng Private / chưa duyệt
             if (!await _lifecycleService.CanUserAccessElectionAsync(candidate.Election, currentUser, isAdmin))
             {
                 if (currentUser == null) return Challenge();
                 return Forbid();
             }
 
+            // Nếu là phòng Private chưa nhập Passcode thì chuyển hướng về trang nhập Passcode
             if (!_lifecycleService.IsPrivateRoomUnlocked(candidate.Election, currentUser, isAdmin))
             {
                 return RedirectToAction("UnlockPrivate", "Elections", new { id = candidate.ElectionId });
@@ -148,6 +152,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Candidates/GetNextDisplayOrder
+        // API AJAX gợi ý số thứ tự tranh cử tiếp theo (#1, #2...) chưa bị trùng trong một kỳ bầu cử
         [HttpGet]
         [Authorize(Roles = "Organizer")]
         public async Task<IActionResult> GetNextDisplayOrder(int electionId, int? excludeCandidateId = null)
@@ -181,6 +186,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Candidates/Create (Chỉ Organizer thêm ứng cử viên cho cuộc bầu cử do mình tạo)
+        // Hiển thị form thêm ứng cử viên (chỉ cho kỳ bầu cử thuộc quyền sở hữu Organizer và chưa bị khóa)
         [Authorize(Roles = "Organizer")]
         public async Task<IActionResult> Create(int? electionId)
         {
@@ -227,6 +233,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Candidates/ExtractAndSummarizeAi
+        // API AJAX đọc nội dung file PDF hồ sơ (tối đa 10MB) rồi gọi Gemini AI tạo bản tóm tắt 3 gạch đầu dòng trung lập
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Organizer")]
@@ -290,6 +297,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Candidates/Create
+        // Lưu ứng cử viên mới: kiểm tra quyền sở hữu, khóa cứng vòng đời, trùng số thứ tự và an toàn ảnh đại diện
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Organizer")]
@@ -320,6 +328,7 @@ namespace Quanlyvatochucbaucu.Controllers
                 }
             }
 
+            // Xử lý tải ảnh chân dung lên server (kiểm tra magic bytes) hoặc kiểm tra URL ảnh an toàn
             if (AvatarFile != null && AvatarFile.Length > 0)
             {
                 var (uploadedUrl, uploadError) = await SaveAvatarFileAsync(AvatarFile);
@@ -357,6 +366,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Candidates/Edit/5
+        // Hiển thị form chỉnh sửa thông tin ứng cử viên (chặn nếu kỳ bầu cử đã gửi duyệt/đang mở/đóng/có phiếu)
         [Authorize(Roles = "Organizer")]
         public async Task<IActionResult> Edit(int? id)
         {
@@ -388,6 +398,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Candidates/Edit/5
+        // Lưu thay đổi ứng cử viên: kiểm tra khóa cứng ở cả kỳ bầu cử cũ và kỳ mới (nếu đổi kỳ)
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Organizer")]
@@ -440,6 +451,7 @@ namespace Quanlyvatochucbaucu.Controllers
                 await ValidateUniqueDisplayOrderAsync(candidate, excludeCandidateId: id);
             }
 
+            // Xử lý tải ảnh chân dung lên server (kiểm tra magic bytes) hoặc kiểm tra URL ảnh an toàn
             if (AvatarFile != null && AvatarFile.Length > 0)
             {
                 var (uploadedUrl, uploadError) = await SaveAvatarFileAsync(AvatarFile);
@@ -490,6 +502,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Candidates/Delete/5
+        // Hiển thị trang xác nhận xóa ứng cử viên (chỉ khi Organizer sở hữu và kỳ chưa bị khóa)
         [Authorize(Roles = "Organizer")]
         public async Task<IActionResult> Delete(int? id)
         {
@@ -519,6 +532,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Candidates/Delete/5
+        // Thực hiện xóa ứng cử viên khỏi CSDL sau khi xác nhận lại quyền và trạng thái khóa
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Organizer")]
@@ -555,6 +569,7 @@ namespace Quanlyvatochucbaucu.Controllers
             return RedirectToAction("Details", "Elections", new { id = electionId });
         }
 
+        // Lấy danh sách các kỳ bầu cử do Organizer này tạo mà chưa bị khóa chỉnh sửa ứng viên
         private async Task<List<Election>> GetUnlockedElectionsForOrganizerAsync(string organizerId)
         {
             var elections = await _context.Elections
@@ -567,6 +582,7 @@ namespace Quanlyvatochucbaucu.Controllers
             return elections.Where(e => !e.IsCandidateLocked).ToList();
         }
 
+        // Lưu file ảnh ứng viên vào wwwroot/uploads/candidates (tối đa 5MB, kiểm tra phần mở rộng + chữ ký file thật)
         private async Task<(string? FileUrl, string? Error)> SaveAvatarFileAsync(IFormFile file)
         {
             const long maxBytes = 5 * 1024 * 1024;
@@ -603,6 +619,7 @@ namespace Quanlyvatochucbaucu.Controllers
             return ($"/uploads/candidates/{uniqueFileName}", null);
         }
 
+        // Kiểm tra URL ảnh đại diện chỉ cho phép đường dẫn nội bộ hợp lệ hoặc http/https (chống javascript: URL / XSS)
         public static bool IsSafeAvatarUrl(string? url)
         {
             if (string.IsNullOrWhiteSpace(url)) return true;
@@ -615,6 +632,7 @@ namespace Quanlyvatochucbaucu.Controllers
                    && (parsed.Scheme == Uri.UriSchemeHttp || parsed.Scheme == Uri.UriSchemeHttps);
         }
 
+        // Kiểm tra 4-12 byte đầu (Magic Bytes) để đảm bảo tệp tải lên thực sự là ảnh JPEG/PNG/GIF/WEBP
         public static bool HasValidImageSignature(byte[] header, int length)
         {
             if (length < 4) return false;
@@ -630,6 +648,7 @@ namespace Quanlyvatochucbaucu.Controllers
             return false;
         }
 
+        // Kiểm tra không cho 2 ứng cử viên dùng chung số thứ tự tranh cử (#) trong cùng một kỳ bầu cử
         private async Task ValidateUniqueDisplayOrderAsync(Candidate candidate, int? excludeCandidateId = null)
         {
             var duplicateCandidate = await _context.Candidates

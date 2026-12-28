@@ -15,6 +15,65 @@ html {
 html {
   position: relative;
   min-height: 100%;
+  overflow-x: clip;
+}
+
+body {
+  overflow-x: clip;
+}
+
+/* Fallback utilities missing in Bootstrap 5.3 default scale */
+.bg-opacity-15 {
+  --bs-bg-opacity: 0.15;
+}
+.opacity-85 {
+  opacity: 0.85 !important;
+}
+.opacity-90 {
+  opacity: 0.9 !important;
+}
+
+/* Translucent glass surface for dark gradient panels (safe in Light & Dark Mode) */
+.vp-glass-surface {
+  background-color: rgba(255, 255, 255, 0.16) !important;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* Navbar responsive behavior: no horizontal overflow on laptop, no clipped menu on mobile */
+.navbar-user-name {
+  max-width: 150px;
+}
+
+@media (max-width: 1199.98px) {
+  .navbar-custom .navbar-collapse {
+    max-height: calc(100vh - 72px);
+    overflow-y: auto;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .navbar-custom .navbar-nav .nav-link {
+    padding: 0.55rem 0.75rem !important;
+  }
+  .navbar-user-name {
+    max-width: 200px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .border-xl-0 {
+    border: 0 !important;
+  }
+}
+
+/* Ensure select dropdowns stay single-line without duplicate native arrows */
+select.form-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
@@ -149,13 +208,40 @@ html {
 }
 
 .ai-msg-bubble {
-  max-width: 80%;
+  max-width: 82%;
   padding: 9px 13px;
   border-radius: 14px;
   font-size: 0.86rem;
-  line-height: 1.48;
-  white-space: pre-line;
+  line-height: 1.5;
   word-break: break-word;
+}
+
+.ai-msg-bubble p {
+  margin-bottom: 0.45rem;
+}
+
+.ai-msg-bubble p:last-child,
+.ai-msg-bubble ul:last-child,
+.ai-msg-bubble ol:last-child {
+  margin-bottom: 0;
+}
+
+.ai-msg-bubble ul,
+.ai-msg-bubble ol {
+  padding-left: 1.2rem;
+  margin-top: 0.25rem;
+  margin-bottom: 0.45rem;
+}
+
+.ai-msg-bubble li {
+  margin-bottom: 0.2rem;
+}
+
+.ai-msg-bubble code {
+  font-size: 0.8rem;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: rgba(37, 99, 235, 0.1);
 }
 
 .ai-msg-row.model .ai-msg-bubble {
@@ -198,9 +284,10 @@ html {
   }
 }
 
-/* Footer */
+/* Footer (extra bottom clearance so floating AI chat launcher never covers footer text) */
 .site-footer {
   background-color: #ffffff;
+  padding-bottom: 4.5rem;
 }
 .footer-link:hover {
   color: #2563eb !important;
@@ -396,8 +483,22 @@ html {
   color: #e2e8f0 !important;
   border-color: #334155 !important;
 }
-[data-bs-theme="dark"] .text-dark {
+[data-bs-theme="dark"] .text-dark:not(.btn-warning):not(.bg-warning):not(.bg-info):not(.btn-info) {
   color: #f1f5f9 !important;
+}
+[data-bs-theme="dark"] .btn-warning,
+[data-bs-theme="dark"] .btn-warning.text-dark,
+[data-bs-theme="dark"] .badge.bg-warning,
+[data-bs-theme="dark"] .badge.bg-warning.text-dark,
+[data-bs-theme="dark"] .badge.bg-info,
+[data-bs-theme="dark"] .badge.bg-info.text-dark {
+  color: #0f172a !important;
+}
+[data-bs-theme="dark"] .badge.bg-light.text-primary {
+  color: #93c5fd !important;
+}
+[data-bs-theme="dark"] .navbar-custom .navbar-toggler {
+  border-color: #334155;
 }
 [data-bs-theme="dark"] .text-secondary,
 [data-bs-theme="dark"] .text-muted {

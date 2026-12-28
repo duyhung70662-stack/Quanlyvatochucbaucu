@@ -38,11 +38,13 @@ namespace Quanlyvatochucbaucu.Services
         /// </summary>
         public async Task SyncStatusesAsync()
         {
+            // Lấy giờ Việt Nam hiện tại và tìm các kỳ chưa đóng hoặc vẫn chưa hết hạn
             var now = VietnamTime.Now;
             var elections = await _context.Elections
                 .Where(e => e.Status != ElectionStatus.Closed || e.EndDate > now)
                 .ToListAsync();
 
+            // Tính lại trạng thái thực tế (Draft/Active/Closed) cho từng kỳ và lưu nếu có thay đổi
             bool hasChanges = false;
             foreach (var election in elections)
             {
@@ -66,6 +68,7 @@ namespace Quanlyvatochucbaucu.Services
         /// </summary>
         public async Task<(bool IsLocked, string Reason)> CheckCandidateLockAsync(int electionId)
         {
+            // Bước 1: Đồng bộ lại trạng thái kỳ bầu cử trước khi kiểm tra khóa ứng viên
             await SyncStatusesAsync();
 
             var election = await _context.Elections.FindAsync(electionId);
@@ -74,6 +77,7 @@ namespace Quanlyvatochucbaucu.Services
                 return (true, "Không tìm thấy kỳ bầu cử tương ứng.");
             }
 
+            // Bước 2: Chặn chỉnh sửa ứng viên nếu kỳ bầu cử đang chờ Admin duyệt hoặc đã được duyệt
             if (election.ApprovalStatus == ElectionApprovalStatus.PendingApproval)
             {
                 return (true, $"Kỳ bầu cử \"{election.Title}\" đang chờ Admin phê duyệt. Đã khóa chỉnh sửa để đảm bảo tính minh bạch.");
@@ -84,6 +88,7 @@ namespace Quanlyvatochucbaucu.Services
                 return (true, $"Kỳ bầu cử \"{election.Title}\" đã được Admin phê duyệt. Không thể thay đổi danh sách ứng cử viên.");
             }
 
+            // Bước 3: Chặn chỉnh sửa ứng viên khi kỳ bầu cử đang mở bỏ phiếu hoặc đã đóng
             var effectiveStatus = election.ComputeLifecycleStatus();
             if (effectiveStatus == ElectionStatus.Active)
             {
@@ -95,6 +100,7 @@ namespace Quanlyvatochucbaucu.Services
                 return (true, $"Kỳ bầu cử \"{election.Title}\" đã kết thúc (Closed). Không thể chỉnh sửa hoặc xóa ứng cử viên.");
             }
 
+            // Bước 4: Chặn chỉnh sửa ứng viên nếu đã phát sinh bất kỳ lượt điểm danh hoặc lá phiếu ẩn danh nào
             var hasVotes = await _context.VoterTurnouts.AnyAsync(vt => vt.ElectionId == electionId)
                            || await _context.AnonymousVotes.AnyAsync(v => v.ElectionId == electionId);
             if (hasVotes)
@@ -110,6 +116,7 @@ namespace Quanlyvatochucbaucu.Services
         /// </summary>
         public bool IsUserInvitedToPrivateElection(Election election, ApplicationUser user)
         {
+            // Bầu cử công khai -> ai cũng hợp lệ về mặt danh sách mời
             if (!election.IsPrivate)
             {
                 return true;
@@ -120,6 +127,7 @@ namespace Quanlyvatochucbaucu.Services
                 return false;
             }
 
+            // Chuẩn hóa Email và CCCD sang chữ in hoa để đối chiếu với bảng ElectionAllowedVoters
             var emailNorm = (user.Email ?? string.Empty).Trim().ToUpperInvariant();
             var citizenNorm = (user.CitizenId ?? string.Empty).Trim().ToUpperInvariant();
 
@@ -163,16 +171,20 @@ namespace Quanlyvatochucbaucu.Services
             return Task.FromResult(IsUserInvitedToPrivateElection(election, user));
         }
 
+        // Sinh khóa Session riêng cho từng cặp (kỳ bầu cử Private, người dùng)
         private static string GetUnlockSessionKey(int electionId, string userId)
             => $"UnlockedPrivateElection_{electionId}_{userId}";
 
+        // Kiểm tra phòng phiếu Private đã được mở khóa bằng Mật khẩu phòng phiếu (Passcode) trong Session chưa
         public bool IsPrivateRoomUnlocked(Election election, ApplicationUser? user, bool isAdmin)
         {
+            // Kỳ bầu cử công khai hoặc không đặt Passcode thì cho phép vào thẳng
             if (!election.IsPrivate || string.IsNullOrEmpty(election.RoomPasscode))
             {
                 return true;
             }
 
+            // Admin và chính Organizer tạo ra kỳ bầu cử được miễn nhập Passcode để quản lý/kiểm duyệt
             if (isAdmin || (user != null && !string.IsNullOrEmpty(election.OrganizerId) && election.OrganizerId == user.Id))
             {
                 return true;
@@ -183,10 +195,12 @@ namespace Quanlyvatochucbaucu.Services
                 return false;
             }
 
+            // Cử tri phải có cờ "1" trong Session (chỉ được ghi sau khi nhập đúng Passcode)
             var session = _httpContextAccessor.HttpContext?.Session;
             return session?.GetString(GetUnlockSessionKey(election.Id, user.Id)) == "1";
         }
 
+        // Lưu trạng thái đã mở khóa phòng phiếu Private vào Session hiện tại của cử tri
         public void MarkPrivateRoomUnlocked(int electionId, string userId)
         {
             var session = _httpContextAccessor.HttpContext?.Session;
@@ -198,6 +212,7 @@ namespace Quanlyvatochucbaucu.Services
         /// </summary>
         public async Task<(bool CanVote, string Reason, Election? Election)> ValidateVotingEligibilityAsync(int electionId, string userId)
         {
+            // Bước 1: Đồng bộ lại trạng thái vòng đời và tải thông tin kỳ bầu cử + danh sách được mời
             await SyncStatusesAsync();
 
             var election = await _context.Elections
@@ -209,11 +224,13 @@ namespace Quanlyvatochucbaucu.Services
                 return (false, "Kỳ bầu cử không tồn tại.", null);
             }
 
+            // Bước 2: Chỉ cho phép bỏ phiếu khi kỳ bầu cử đã được Admin phê duyệt (Approved)
             if (election.ApprovalStatus != ElectionApprovalStatus.Approved)
             {
                 return (false, "Cuộc bầu cử này chưa được Quản trị viên phê duyệt.", election);
             }
 
+            // Bước 3: Kiểm tra tài khoản cử tri còn hoạt động (không bị khóa)
             var user = await _context.Users.FindAsync(userId);
             if (user == null || !user.IsActive)
             {
@@ -222,6 +239,7 @@ namespace Quanlyvatochucbaucu.Services
 
             bool isAdmin = await _userManager.IsInRoleAsync(user, "Admin");
 
+            // Bước 4: Kiểm tra quyền tham gia theo loại hình bầu cử (Private vs Công khai)
             if (election.IsPrivate)
             {
                 // Phòng phiếu Private: Bất kỳ ai (kể cả Organizer/Admin) chỉ được bầu nếu có tên trong danh sách được mời
@@ -245,11 +263,13 @@ namespace Quanlyvatochucbaucu.Services
                 }
             }
 
+            // Bước 5: Tài khoản cử tri bắt buộc phải được Admin xác minh danh tính (CCCD)
             if (!user.IsVerified)
             {
                 return (false, "Tài khoản của bạn đang ở trạng thái CHỜ DUYỆT. Vui lòng đợi Quản trị viên xác minh danh tính trước khi bỏ phiếu.", election);
             }
 
+            // Bước 6: Kiểm tra khung giờ mở/đóng và trạng thái tạm dừng theo giờ Việt Nam
             var now = VietnamTime.Now;
             var effectiveStatus = election.ComputeLifecycleStatus(now);
 
@@ -268,6 +288,7 @@ namespace Quanlyvatochucbaucu.Services
                 return (false, "Kỳ bầu cử hiện đang tạm dừng bởi Ban Quản trị.", election);
             }
 
+            // Bước 7: Chống bỏ phiếu trùng (mỗi cử tri chỉ có tối đa 1 bản ghi VoterTurnout trong 1 kỳ)
             var alreadyVoted = await _context.VoterTurnouts.AnyAsync(vt => vt.ElectionId == electionId && vt.UserId == userId);
             if (alreadyVoted)
             {
@@ -294,6 +315,7 @@ namespace Quanlyvatochucbaucu.Services
             _logger = logger;
         }
 
+        // Vòng lặp chạy ngầm suốt thời gian web hoạt động: cứ 15 giây đồng bộ trạng thái bầu cử 1 lần
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             while (!stoppingToken.IsCancellationRequested)

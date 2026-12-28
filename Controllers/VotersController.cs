@@ -10,6 +10,7 @@ using Quanlyvatochucbaucu.Services;
 
 namespace Quanlyvatochucbaucu.Controllers
 {
+    // Chỉ Quản trị viên (Admin) mới được phép truy cập các chức năng quản lý tài khoản cử tri & nhật ký kiểm toán
     [Authorize(Roles = "Admin")]
     public class VotersController : Controller
     {
@@ -31,6 +32,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Voters
+        // Hiển thị danh sách cử tri (không gồm Admin), có tìm kiếm, lọc theo trạng thái và phân trang
         public async Task<IActionResult> Index(string? searchString, string? filterStatus, int page = 1)
         {
             var allUsers = await _context.Users
@@ -58,6 +60,7 @@ namespace Quanlyvatochucbaucu.Controllers
 
             IEnumerable<ApplicationUser> filtered = votersOnly;
 
+            // Lọc danh sách theo từ khóa (họ tên, email, CCCD, địa chỉ) và tab trạng thái
             if (!string.IsNullOrWhiteSpace(searchString))
             {
                 var keyword = searchString.Trim();
@@ -85,9 +88,11 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Voters/AuditLogs
+        // Hiển thị trang Nhật ký kiểm toán (Audit Logs) của toàn hệ thống, hỗ trợ tìm kiếm và phân trang
         public async Task<IActionResult> AuditLogs(string? searchString, int page = 1)
         {
             var query = _context.AuditLogs.AsNoTracking().AsQueryable();
+            // Lọc nhật ký kiểm toán theo từ khóa (hành động, email người thực hiện, loại đối tượng hoặc chi tiết)
             if (!string.IsNullOrWhiteSpace(searchString))
             {
                 var kw = searchString.Trim();
@@ -107,6 +112,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Voters/Approve
+        // Admin duyệt xác minh CCCD -> bật IsVerified = true để cử tri được phép bỏ phiếu
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Approve(string id)
@@ -125,6 +131,7 @@ namespace Quanlyvatochucbaucu.Controllers
             var result = await _userManager.UpdateAsync(user);
             if (result.Succeeded)
             {
+                // Xóa cache đếm thông báo trên thanh menu Admin và ghi nhật ký kiểm toán
                 _cache.Remove("admin_nav_counts");
                 await _auditLog.LogAsync("APPROVE_VOTER", "User", user.Id, $"Xác minh cử tri {user.FullName} ({user.Email}, CCCD: {user.CitizenId})");
                 TempData["SuccessMessage"] = $"Đã xác minh & cấp quyền bỏ phiếu cho cử tri \"{user.FullName}\" (CCCD/Mã: {user.CitizenId}).";
@@ -138,6 +145,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Voters/Revoke
+        // Admin thu hồi xác minh cử tri -> tạm ngưng quyền bỏ phiếu và làm mới SecurityStamp để áp dụng ngay
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Revoke(string id)
@@ -168,6 +176,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Voters/GrantOrganizer
+        // Admin cấp quyền Tổ chức bầu cử (Organizer) cho một tài khoản cử tri (tự động xác minh luôn nếu chưa duyệt)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> GrantOrganizer(string id)
@@ -206,6 +215,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Voters/RevokeOrganizer
+        // Admin thu hồi quyền Organizer và đảm bảo tài khoản vẫn giữ vai trò Voter cơ bản
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> RevokeOrganizer(string id)
@@ -234,6 +244,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Voters/ToggleActive
+        // Admin khóa hoặc mở khóa tài khoản cử tri (không cho khóa tài khoản Admin)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ToggleActive(string id)
@@ -265,6 +276,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Voters/Delete
+        // Admin xóa tài khoản cử tri (chỉ cho xóa khi chưa từng bỏ phiếu để bảo toàn lịch sử điểm danh)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(string id)

@@ -32,12 +32,12 @@
         </div>
         <div class="col-md-4">
             <select name="electionId" class="form-select" asp-items="electionList">
-                <option value="">-- Tất cả các kỳ bầu cử --</option>
+                <option value="">Tất cả các kỳ bầu cử</option>
             </select>
         </div>
         <div class="col-md-3 d-flex gap-2">
-            <button type="submit" class="btn btn-secondary flex-grow-1"><i class="bi bi-filter"></i> Lọc</button>
-            <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i> Đặt lại</a>
+            <button type="submit" class="btn btn-secondary flex-grow-1 text-nowrap"><i class="bi bi-filter me-1"></i>Lọc</button>
+            <a asp-action="Index" class="btn btn-outline-secondary text-nowrap"><i class="bi bi-arrow-clockwise me-1"></i>Đặt lại</a>
         </div>
     </form>
 </div>
@@ -83,7 +83,7 @@ else
                             <i class="bi bi-box-seam me-1"></i> @(item.Election?.Title ?? "Kỳ bầu cử")
                         </div>
 
-                        @if (isLocked)
+                        @if (isLocked && (User.IsInRole("Admin") || (User.IsInRole("Organizer") && item.Election != null && item.Election.OrganizerId == currentUserId)))
                         {
                             <div class="mb-3">
                                 <span class="badge bg-danger-subtle text-danger border border-danger-subtle small">

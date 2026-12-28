@@ -4,6 +4,7 @@ using Quanlyvatochucbaucu.Models;
 
 namespace Quanlyvatochucbaucu.Data
 {
+    // DbContext trung tâm kết nối Entity Framework Core với SQL Server (bao gồm cả các bảng ASP.NET Identity)
     public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
@@ -11,6 +12,7 @@ namespace Quanlyvatochucbaucu.Data
         {
         }
 
+        // Các bảng dữ liệu nghiệp vụ chính của hệ thống bầu cử
         public DbSet<Election> Elections { get; set; } = null!;
         public DbSet<Candidate> Candidates { get; set; } = null!;
         public DbSet<ElectionAllowedVoter> ElectionAllowedVoters { get; set; } = null!;
@@ -51,12 +53,14 @@ namespace Quanlyvatochucbaucu.Data
                 .HasIndex(av => new { av.ElectionId, av.Identifier })
                 .IsUnique();
 
+            // Quan hệ Election -> ElectionAllowedVoter (xóa kỳ bầu cử thì xóa luôn danh sách được mời)
             builder.Entity<ElectionAllowedVoter>()
                 .HasOne(av => av.Election)
                 .WithMany(e => e.AllowedVoters)
                 .HasForeignKey(av => av.ElectionId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // Quan hệ Election -> Organizer (nếu tài khoản Organizer bị xóa, giữ lại kỳ bầu cử và đặt OrganizerId = NULL)
             builder.Entity<Election>()
                 .HasOne(e => e.Organizer)
                 .WithMany()

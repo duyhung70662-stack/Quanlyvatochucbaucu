@@ -11,7 +11,7 @@
                 <!-- Left Info Panel -->
                 <div class="col-lg-5 auth-split-brand text-white p-4 p-md-5 d-flex flex-column justify-content-between">
                     <div>
-                        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill bg-white bg-opacity-15 border border-white border-opacity-25 small fw-semibold mb-4">
+                        <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill vp-glass-surface text-white border border-white border-opacity-25 small fw-semibold mb-4">
                             <i class="bi bi-person-check-fill text-warning"></i> Xác thực Cử tri Duy nhất
                         </div>
                         <h2 class="fw-bold mb-3 lh-sm">Đăng Ký Tham Gia Bầu Cử Trực Tuyến</h2>
@@ -85,7 +85,7 @@
                                 <label asp-for="CitizenId" class="form-label fw-semibold small"></label> <span class="text-danger">*</span>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light text-muted"><i class="bi bi-card-heading"></i></span>
-                                    <input asp-for="CitizenId" class="form-control" placeholder="Số CCCD hoặc Mã SV" />
+                                    <input asp-for="CitizenId" class="form-control" placeholder="CCCD / MSSV" />
                                 </div>
                                 <span asp-validation-for="CitizenId" class="text-danger small"></span>
                             </div>
@@ -93,7 +93,7 @@
                                 <label asp-for="Address" class="form-label fw-semibold small"></label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light text-muted"><i class="bi bi-geo-alt"></i></span>
-                                    <input asp-for="Address" class="form-control" placeholder="Địa bàn / Lớp / Đơn vị" />
+                                    <input asp-for="Address" class="form-control" placeholder="Lớp / Đơn vị" />
                                 </div>
                                 <span asp-validation-for="Address" class="text-danger small"></span>
                             </div>
@@ -104,7 +104,7 @@
                                 <label asp-for="Password" class="form-label fw-semibold small"></label> <span class="text-danger">*</span>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light text-muted"><i class="bi bi-key"></i></span>
-                                    <input asp-for="Password" id="registerPassword" class="form-control" placeholder="Tối thiểu 6 ký tự" />
+                                    <input asp-for="Password" id="registerPassword" class="form-control" placeholder="Từ 6 ký tự" />
                                     <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="registerPassword" title="Hiện/Ẩn mật khẩu">
                                         <i class="bi bi-eye"></i>
                                     </button>
@@ -115,7 +115,7 @@
                                 <label asp-for="ConfirmPassword" class="form-label fw-semibold small"></label> <span class="text-danger">*</span>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light text-muted"><i class="bi bi-check-circle"></i></span>
-                                    <input asp-for="ConfirmPassword" id="registerConfirmPassword" class="form-control" placeholder="Nhập lại mật khẩu" />
+                                    <input asp-for="ConfirmPassword" id="registerConfirmPassword" class="form-control" placeholder="Nhập lại" />
                                     <button type="button" class="btn btn-outline-secondary toggle-password-btn" data-target="registerConfirmPassword" title="Hiện/Ẩn mật khẩu">
                                         <i class="bi bi-eye"></i>
                                     </button>

@@ -247,6 +247,73 @@ window.initFloatingAiChat = function () {
         } catch { }
     }
 
+    function escapeHtmlText(str) {
+        return String(str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function formatInlineMarkdown(escapedLine) {
+        return escapedLine
+            .replace(/`([^`]+)`/g, "<code>$1</code>")
+            .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+            .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>");
+    }
+
+    function formatAiMarkdown(rawText) {
+        const lines = String(rawText || "").replace(/\r\n/g, "\n").split("\n");
+        const parts = [];
+        let listType = null;
+
+        function closeList() {
+            if (listType) {
+                parts.push(`</${listType}>`);
+                listType = null;
+            }
+        }
+
+        for (const rawLine of lines) {
+            const trimmed = rawLine.trim();
+            if (!trimmed) {
+                closeList();
+                continue;
+            }
+
+            const ulMatch = trimmed.match(/^(?:[-*•])\s+(.+)$/);
+            if (ulMatch) {
+                if (listType !== "ul") {
+                    closeList();
+                    parts.push("<ul>");
+                    listType = "ul";
+                }
+                parts.push(`<li>${formatInlineMarkdown(escapeHtmlText(ulMatch[1]))}</li>`);
+                continue;
+            }
+
+            const olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
+            if (olMatch) {
+                if (listType !== "ol") {
+                    closeList();
+                    parts.push("<ol>");
+                    listType = "ol";
+                }
+                parts.push(`<li>${formatInlineMarkdown(escapeHtmlText(olMatch[1]))}</li>`);
+                continue;
+            }
+
+            closeList();
+            const headingMatch = trimmed.match(/^#{1,4}\s+(.+)$/);
+            const cleanLine = headingMatch ? headingMatch[1] : trimmed;
+            parts.push(`<p>${formatInlineMarkdown(escapeHtmlText(cleanLine))}</p>`);
+        }
+
+        closeList();
+        return parts.join("");
+    }
+
     function appendMessageDom(role, text, isLoading) {
         const row = document.createElement("div");
         row.className = `ai-msg-row ${role === "user" ? "user" : "model"}`;
@@ -263,8 +330,10 @@ window.initFloatingAiChat = function () {
         bubble.className = "ai-msg-bubble";
         if (isLoading) {
             bubble.innerHTML = '<span class="spinner-border spinner-border-sm text-primary me-2"></span>Đang suy nghĩ...';
-        } else {
+        } else if (role === "user") {
             bubble.textContent = text;
+        } else {
+            bubble.innerHTML = formatAiMarkdown(text);
         }
         row.appendChild(bubble);
 

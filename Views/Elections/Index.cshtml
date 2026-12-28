@@ -54,30 +54,33 @@
 }
 
 <!-- Search & Filter Bar -->
+@{
+    bool showApprovalFilter = User.IsInRole("Admin") || User.IsInRole("Organizer");
+}
 <div class="card border-0 shadow-sm rounded-3 mb-4 p-3 bg-white">
     <form asp-action="Index" method="get" class="row g-2 align-items-center">
-        <div class="col-md-4">
+        <div class="@(showApprovalFilter ? "col-lg-4 col-md-12" : "col-lg-5 col-md-5")">
             <div class="input-group">
                 <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
                 <input type="text" name="searchString" value="@currentFilter" class="form-control border-start-0" placeholder="Tìm theo tên hoặc mô tả..." />
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="@(showApprovalFilter ? "col-lg-3 col-md-4" : "col-lg-4 col-md-4")">
             <select name="status" class="form-select" asp-items="@(new SelectList(Html.GetEnumSelectList<ElectionStatus>(), "Value", "Text", currentStatus.HasValue ? ((int)currentStatus.Value).ToString() : null))">
-                <option value="">-- Trạng thái chạy --</option>
+                <option value="">Tất cả trạng thái</option>
             </select>
         </div>
-        @if (User.IsInRole("Admin") || User.IsInRole("Organizer"))
+        @if (showApprovalFilter)
         {
-            <div class="col-md-2">
+            <div class="col-lg-2 col-md-4">
                 <select name="approvalStatus" class="form-select" asp-items="@(new SelectList(Html.GetEnumSelectList<ElectionApprovalStatus>(), "Value", "Text", currentApproval.HasValue ? ((int)currentApproval.Value).ToString() : null))">
-                    <option value="">-- Phê duyệt --</option>
+                    <option value="">Tất cả phê duyệt</option>
                 </select>
             </div>
         }
-        <div class="col-md-3 d-flex gap-2">
-            <button type="submit" class="btn btn-secondary flex-grow-1"><i class="bi bi-filter"></i> Lọc</button>
-            <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i> Đặt lại</a>
+        <div class="@(showApprovalFilter ? "col-lg-3 col-md-4" : "col-lg-3 col-md-3") d-flex gap-2">
+            <button type="submit" class="btn btn-secondary flex-grow-1 text-nowrap"><i class="bi bi-filter me-1"></i>Lọc</button>
+            <a asp-action="Index" class="btn btn-outline-secondary text-nowrap"><i class="bi bi-arrow-clockwise me-1"></i>Đặt lại</a>
         </div>
     </form>
 </div>

@@ -30,8 +30,8 @@
                         Khi cử tri xác nhận bỏ phiếu, hệ thống thực thi một giao dịch nguyên tử (Atomic Transaction) ghi dữ liệu vào hai bảng độc lập hoàn toàn:
                     </p>
                     <ul class="small text-secondary mb-0 ps-3">
-                        <li class="mb-1"><strong>Bảng Điểm danh (`VoterTurnouts`):</strong> Chỉ ghi nhận cử tri đã thực hiện quyền bầu ở kỳ nào và cấp <code>ReceiptCode</code> duy nhất để chống bầu 2 lần — <em>không lưu ứng cử viên được chọn</em>.</li>
-                        <li><strong>Bảng Hòm phiếu kín (`AnonymousVotes`):</strong> Sử dụng khóa định danh ngẫu nhiên <code>Guid</code>, làm mờ mốc thời gian về khung giờ và sinh mã băm <code>SHA-256</code> — <em>không chứa UserId hay bất kỳ khóa ngoại nào trỏ về cử tri</em>.</li>
+                        <li class="mb-1"><strong>Sổ điểm danh cử tri:</strong> Chỉ ghi nhận cử tri đã thực hiện quyền bầu ở kỳ nào và cấp <strong>mã biên nhận duy nhất</strong> để chống bầu 2 lần — <em>không lưu ứng cử viên được chọn</em>.</li>
+                        <li><strong>Hòm phiếu kín ẩn danh:</strong> Sử dụng mã định danh ngẫu nhiên, làm mờ mốc thời gian về khung giờ và sinh mã băm bảo mật <strong>SHA-256</strong> — <em>không chứa tài khoản hay bất kỳ liên kết nào trỏ về cử tri</em>.</li>
                     </ul>
                 </div>
             </div>
@@ -45,7 +45,7 @@
                         <h5 class="fw-bold text-dark mb-0">2. Biên Nhận Điện Tử &amp; Kiểm Chứng Độc Lập</h5>
                     </div>
                     <p class="small text-secondary mb-2">
-                        Sau khi lá phiếu đi vào hòm phiếu kín, mỗi cử tri nhận được một <strong>Mã biên nhận (`ReceiptCode`)</strong> kèm mã <strong>QR</strong>.
+                        Sau khi lá phiếu đi vào hòm phiếu kín, mỗi cử tri nhận được một <strong>Mã biên nhận điện tử</strong> kèm mã <strong>QR</strong>.
                     </p>
                     <ul class="small text-secondary mb-0 ps-3">
                         <li class="mb-1">Cử tri có thể tra cứu bất cứ lúc nào tại cổng <a asp-controller="Elections" asp-action="VerifyReceipt" class="fw-semibold text-decoration-none">Xác minh Biên nhận</a> để chứng thực lượt bầu của mình đã được hệ thống ghi nhận hợp lệ.</li>
@@ -57,7 +57,7 @@
             <div class="col-md-6">
                 <div class="card card-custom border-0 shadow-sm h-100 bg-white p-4">
                     <div class="d-flex align-items-center gap-3 mb-3">
-                        <span class="kpi-icon-circle bg-warning bg-opacity-15 text-warning">
+                        <span class="kpi-icon-circle bg-warning bg-opacity-10 text-warning">
                             <i class="bi bi-key-fill"></i>
                         </span>
                         <h5 class="fw-bold text-dark mb-0">3. Phân Quyền 3 Lớp &amp; Phòng Phiếu Private</h5>
@@ -67,7 +67,7 @@
                     </p>
                     <ul class="small text-secondary mb-0 ps-3">
                         <li class="mb-1">Mỗi số CCCD / Mã định danh chỉ đăng ký được <strong>1 tài khoản duy nhất</strong> và phải qua bước xác minh trước khi bỏ phiếu.</li>
-                        <li class="mb-1">Các phòng phiếu nội bộ (Private) cô lập danh sách cử tri theo Email/CCCD/MSSV và yêu cầu mở khóa bằng <strong>Mật khẩu phòng phiếu (`RoomPasscode`)</strong> có giới hạn tốc độ chống dò mật khẩu.</li>
+                        <li class="mb-1">Các phòng phiếu nội bộ (Private) cô lập danh sách cử tri theo Email/CCCD/MSSV và yêu cầu mở khóa bằng <strong>Mật khẩu phòng phiếu (Passcode)</strong> có giới hạn tốc độ chống dò mật khẩu.</li>
                         <li>Kênh thời gian thực SignalR kiểm tra quyền truy cập trước khi cho phép nhận dữ liệu kiểm phiếu.</li>
                     </ul>
                 </div>
@@ -86,7 +86,7 @@
                     </p>
                     <ul class="small text-secondary mb-0 ps-3">
                         <li class="mb-1">Bản tóm tắt AI của ứng cử viên tuân thủ nguyên tắc trung lập tuyệt đối (không khen ngợi, không định hướng lá phiếu) và được Quản trị viên đối chiếu với tiểu sử gốc trước khi phê duyệt.</li>
-                        <li>Mọi thao tác nhạy cảm của Quản trị viên (duyệt cử tri, cấp quyền Organizer, phê duyệt/tạm dừng cuộc bầu cử) đều được ghi vào <strong>Nhật ký Kiểm toán (`AuditLogs`)</strong>.</li>
+                        <li>Mọi thao tác nhạy cảm của Quản trị viên (duyệt cử tri, cấp quyền Organizer, phê duyệt/tạm dừng cuộc bầu cử) đều được ghi vào <strong>Nhật ký Kiểm toán hệ thống</strong>.</li>
                     </ul>
                 </div>
             </div>

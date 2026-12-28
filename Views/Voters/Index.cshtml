@@ -45,7 +45,7 @@
                         <div class="small text-muted">Đang chờ duyệt</div>
                         <div class="fs-3 fw-bold text-warning">@pendingCount</div>
                     </div>
-                    <div class="kpi-icon-circle bg-warning bg-opacity-15 text-warning"><i class="bi bi-hourglass-split"></i></div>
+                    <div class="kpi-icon-circle bg-warning bg-opacity-10 text-warning"><i class="bi bi-hourglass-split"></i></div>
                 </div>
             </div>
         </a>
@@ -89,7 +89,7 @@
         </div>
         <div class="col-md-3">
             <select name="filterStatus" class="form-select">
-                <option value="">-- Tất cả trạng thái --</option>
+                <option value="">Tất cả trạng thái</option>
                 <option value="Pending" selected="@(currentStatus == "Pending")">Đang chờ duyệt</option>
                 <option value="Verified" selected="@(currentStatus == "Verified")">Đã xác minh</option>
                 <option value="Organizer" selected="@(currentStatus == "Organizer")">Có quyền Organizer</option>
@@ -97,8 +97,8 @@
             </select>
         </div>
         <div class="col-md-3 d-flex gap-2">
-            <button type="submit" class="btn btn-secondary flex-grow-1"><i class="bi bi-filter"></i> Lọc</button>
-            <a asp-action="Index" class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i> Đặt lại</a>
+            <button type="submit" class="btn btn-secondary flex-grow-1 text-nowrap"><i class="bi bi-filter me-1"></i>Lọc</button>
+            <a asp-action="Index" class="btn btn-outline-secondary text-nowrap"><i class="bi bi-arrow-clockwise me-1"></i>Đặt lại</a>
         </div>
     </form>
 </div>

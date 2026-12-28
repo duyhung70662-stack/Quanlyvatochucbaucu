@@ -28,11 +28,14 @@ namespace Quanlyvatochucbaucu.Controllers
             _userManager = userManager;
         }
 
+        // Trang chủ / Dashboard: thống kê tổng quan, danh sách kỳ đang mở/sắp diễn ra, nhắc nhở bỏ phiếu và bảng xếp hạng realtime
         public async Task<IActionResult> Index()
         {
+            // Đồng bộ trạng thái các kỳ bầu cử theo giờ Việt Nam trước khi truy vấn
             await _lifecycleService.SyncStatusesAsync();
             var now = VietnamTime.Now;
 
+            // Lấy thông tin người dùng hiện tại (nếu đã đăng nhập) để phân quyền hiển thị
             ApplicationUser? currentUser = null;
             bool isAdmin = User.IsInRole("Admin");
             if (User.Identity != null && User.Identity.IsAuthenticated)
@@ -40,6 +43,7 @@ namespace Quanlyvatochucbaucu.Controllers
                 currentUser = await _userManager.GetUserAsync(User);
             }
 
+            // Truy vấn tất cả kỳ bầu cử đã được Admin duyệt và đang trong thời gian bỏ phiếu
             var allApprovedActiveRaw = await _context.Elections
                 .Where(e => e.ApprovalStatus == ElectionApprovalStatus.Approved
                             && e.Status == ElectionStatus.Active
@@ -62,6 +66,7 @@ namespace Quanlyvatochucbaucu.Controllers
                 }
             }
 
+            // Truy vấn các kỳ bầu cử đã được duyệt nhưng chưa tới giờ bắt đầu (Sắp diễn ra)
             var upcomingRaw = await _context.Elections
                 .Where(e => e.ApprovalStatus == ElectionApprovalStatus.Approved
                             && e.Status == ElectionStatus.Draft
@@ -93,6 +98,7 @@ namespace Quanlyvatochucbaucu.Controllers
                 }
             }
 
+            // Đóng gói dữ liệu thống kê & tối đa 4 kỳ đang mở / 4 kỳ sắp diễn ra cho View
             var model = new DashboardViewModel
             {
                 TotalElections = visibleElectionIds.Count,
@@ -161,10 +167,12 @@ namespace Quanlyvatochucbaucu.Controllers
                 var totalVotes = featured.AnonymousVotes.Count;
                 model.FeaturedTotalVotes = totalVotes;
 
+                // Nhóm lá phiếu ẩn danh theo từng ứng cử viên để tính số phiếu & phần trăm
                 var voteMap = featured.AnonymousVotes
                     .GroupBy(v => v.CandidateId)
                     .ToDictionary(g => g.Key, g => g.Count());
 
+                // Sắp xếp bảng xếp hạng theo số phiếu giảm dần, nếu bằng nhau thì theo số thứ tự tranh cử
                 model.FeaturedLeaderboard = featured.Candidates
                     .Select(c =>
                     {
@@ -188,11 +196,13 @@ namespace Quanlyvatochucbaucu.Controllers
             return View(model);
         }
 
+        // Trang chính sách bảo mật & nguyên tắc bỏ phiếu kín
         public IActionResult Privacy()
         {
             return View();
         }
 
+        // Trang hiển thị lỗi chung khi hệ thống gặp ngoại lệ (môi trường Production)
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {

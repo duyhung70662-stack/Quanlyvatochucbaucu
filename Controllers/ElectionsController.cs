@@ -44,6 +44,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Elections
+        // Danh sách kỳ bầu cử: hỗ trợ tìm kiếm, lọc trạng thái/duyệt, xem "Của tôi" và ẩn phòng Private không có quyền
         [AllowAnonymous]
         public async Task<IActionResult> Index(
             string? searchString,
@@ -112,6 +113,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Elections/Details/5
+        // Trang chi tiết kỳ bầu cử & phòng bỏ phiếu (kiểm tra quyền Private, Passcode, trạng thái đã bầu & bảng xếp hạng)
         [AllowAnonymous]
         public async Task<IActionResult> Details(int? id)
         {
@@ -158,6 +160,7 @@ namespace Quanlyvatochucbaucu.Controllers
                 return RedirectToAction(nameof(UnlockPrivate), new { id = election.Id });
             }
 
+            // Xác định quyền bỏ phiếu của người dùng hiện tại và lấy mã biên nhận nếu đã bầu trước đó
             bool hasVoted = false;
             string? receiptCode = null;
             bool isUserVerified = false;
@@ -187,6 +190,7 @@ namespace Quanlyvatochucbaucu.Controllers
                 }
             }
 
+            // Nếu Organizer bật "Ẩn kết quả trực tiếp" thì chỉ Admin và chủ sở hữu kỳ bầu cử được thấy số phiếu khi chưa đóng
             bool isOwnerOrganizer = currentUser != null && !string.IsNullOrEmpty(election.OrganizerId) && election.OrganizerId == currentUser.Id;
             bool hideLiveResultsForViewer = election.ShouldHideResultsFromVoters && !isAdmin && !isOwnerOrganizer;
 
@@ -232,6 +236,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Elections/CastVote (MVC Form)
+        // Xử lý bỏ phiếu từ Form MVC: kiểm tra hợp lệ -> ghi giao dịch bỏ phiếu kín -> phát SignalR realtime
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize]
@@ -277,6 +282,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: /api/elections/{electionId}/vote (Backend API Endpoint)
+        // Xử lý bỏ phiếu qua JSON API (dùng cùng quy tắc kiểm tra và giao dịch bỏ phiếu kín như CastVote)
         [HttpPost("/api/elections/{electionId}/vote")]
         [Authorize]
         [ValidateAntiForgeryToken]
@@ -328,13 +334,18 @@ namespace Quanlyvatochucbaucu.Controllers
             }
         }
 
+        // Giao dịch SQL nguyên tử đảm bảo nguyên tắc Bỏ phiếu kín (Secret Ballot):
+        // 1. Bảng VoterTurnouts chỉ lưu ai đã bỏ phiếu + ReceiptCode (KHÔNG lưu chọn ứng viên nào)
+        // 2. Bảng AnonymousVotes chỉ lưu CandidateId + giờ làm mờ + BallotHash (KHÔNG lưu UserId)
         private async Task<string> ExecuteSecretBallotTransactionAsync(int electionId, int candidateId, string userId)
         {
             await using var transaction = await _context.Database.BeginTransactionAsync();
 
+            // Sinh mã biên nhận ngẫu nhiên 32 ký tự in hoa để cử tri tự tra cứu sau khi bầu
             var receiptCode = Guid.NewGuid().ToString("N").ToUpper();
             var nowUtc = DateTime.UtcNow;
 
+            // Ghi sổ điểm danh cử tri (chống bỏ phiếu 2 lần nhờ ràng buộc Unique Index ElectionId + UserId)
             var turnout = new VoterTurnout
             {
                 ElectionId = electionId,
@@ -344,6 +355,7 @@ namespace Quanlyvatochucbaucu.Controllers
             };
             _context.VoterTurnouts.Add(turnout);
 
+            // Làm mờ thời gian xuống theo giờ (00:00 phút) để không thể đối chiếu thời điểm với bảng VoterTurnouts
             var blurredTime = new DateTime(nowUtc.Year, nowUtc.Month, nowUtc.Day, nowUtc.Hour, 0, 0, DateTimeKind.Utc);
             using var sha = SHA256.Create();
             var rawPayload = $"{electionId}:{candidateId}:{Guid.NewGuid():N}:{nowUtc.Ticks}";
@@ -351,6 +363,7 @@ namespace Quanlyvatochucbaucu.Controllers
                 .Replace("-", "")
                 .ToLowerInvariant();
 
+            // Thả lá phiếu ẩn danh vào hòm phiếu
             var anonymousVote = new AnonymousVote
             {
                 ElectionId = electionId,
@@ -360,12 +373,14 @@ namespace Quanlyvatochucbaucu.Controllers
             };
             _context.AnonymousVotes.Add(anonymousVote);
 
+            // Commit cùng lúc cả 2 bảng: thành công cả hai hoặc rollback cả hai
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
 
             return receiptCode;
         }
 
+        // Phát sóng cập nhật số phiếu & bảng xếp hạng qua SignalR ngay sau khi có người bỏ phiếu
         private async Task BroadcastVoteUpdateAsync(int electionId)
         {
             var electionMeta = await _context.Elections
@@ -378,6 +393,7 @@ namespace Quanlyvatochucbaucu.Controllers
             var electionTurnout = await _context.VoterTurnouts.CountAsync(vt => vt.ElectionId == electionId);
             var globalTurnout = await _context.VoterTurnouts.CountAsync();
 
+            // Nếu bật ẩn kết quả trực tiếp -> chỉ gửi tổng lượt điểm danh, tuyệt đối không gửi số phiếu từng ứng viên
             if (hideLive)
             {
                 var turnoutOnlyPayload = new
@@ -435,6 +451,7 @@ namespace Quanlyvatochucbaucu.Controllers
                 leaderboard
             };
 
+            // Gửi dữ liệu mới tới nhóm đang xem chi tiết kỳ bầu cử; chỉ phát lên Dashboard chung nếu là bầu cử công khai
             await _hubContext.Clients.Group($"election-{electionId}").SendAsync("ReceiveVoteUpdate", payload);
             if (!isPrivate)
             {
@@ -461,6 +478,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Elections/UnlockPrivate/5
+        // Hiển thị màn hình yêu cầu nhập Mật khẩu phòng phiếu (Passcode) cho cuộc bầu cử Private
         [HttpGet]
         [Authorize]
         public async Task<IActionResult> UnlockPrivate(int? id)
@@ -491,6 +509,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Elections/UnlockPrivate/5
+        // Kiểm tra Mật khẩu phòng phiếu (Passcode); có giới hạn tốc độ gọi để chống dò mật khẩu brute-force
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize]
@@ -528,12 +547,14 @@ namespace Quanlyvatochucbaucu.Controllers
                 return View(election);
             }
 
+            // Nếu nhập đúng Passcode -> đánh dấu mở khóa vào Session và chuyển vào trang phòng phiếu
             _lifecycleService.MarkPrivateRoomUnlocked(election.Id, currentUser.Id);
             TempData["SuccessMessage"] = $"Đã mở khóa phòng phiếu \"{election.Title}\" thành công!";
             return RedirectToAction(nameof(Details), new { id = election.Id });
         }
 
         // POST: Elections/Create
+        // Lưu bản nháp cuộc bầu cử mới (Private bắt buộc Passcode tối thiểu 4 ký tự)
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Organizer")]
@@ -689,6 +710,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Elections/SubmitForApproval (Bước 3 - Organizer gửi Admin phê duyệt)
+        // Kiểm tra đủ điều kiện (có ít nhất 1 ứng viên, và nếu Private phải có ít nhất 1 cử tri mời) rồi khóa sửa chờ Admin duyệt
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Organizer")]
@@ -740,6 +762,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Elections/ApproveElection (Bước 4 - Admin duyệt)
+        // Admin phê duyệt cuộc bầu cử -> chuyển sang Approved, kích hoạt vòng đời tự chạy theo giờ & ghi Audit Log
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin")]
@@ -771,6 +794,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Elections/RejectElection (Bước 4 - Admin từ chối kèm lý do)
+        // Admin từ chối cuộc bầu cử kèm lý do -> trả về trạng thái Rejected để Organizer sửa và gửi lại
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin")]
@@ -806,6 +830,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Elections/TogglePauseElection (Admin tạm dừng khẩn cấp / mở lại cuộc bầu cử)
+        // Admin tạm dừng nhận phiếu khẩn cấp hoặc mở lại hòm phiếu (khi chưa hết giờ kết thúc)
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin")]
@@ -849,6 +874,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Elections/ManageVoters/5 (Organizer nạp danh sách cử tri Private)
+        // Trang quản lý danh sách Email/CCCD/MSSV được phép vào phòng phiếu Private
         [Authorize(Roles = "Organizer")]
         public async Task<IActionResult> ManageVoters(int id)
         {
@@ -878,6 +904,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Elections/AddAllowedVoter
+        // Thêm từng cử tri (chuẩn hóa chữ in hoa, chống trùng) vào danh sách được phép bầu phòng Private
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Organizer")]
@@ -933,6 +960,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Elections/BulkImportAllowedVoters
+        // Nhập hàng loạt cử tri (tách theo dòng/dấu phẩy/chấm phẩy) và tự động bỏ qua mã bị trùng
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Organizer")]
@@ -996,6 +1024,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Elections/RemoveAllowedVoter
+        // Xóa một cử tri khỏi danh sách được mời (chỉ khi cuộc bầu cử vẫn ở trạng thái sửa được)
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Organizer")]
@@ -1032,6 +1061,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Elections/Delete/5
+        // Trang xác nhận xóa kỳ bầu cử (cấm xóa nếu đã có phiếu để bảo toàn biên nhận và lịch sử)
         [Authorize(Roles = "Admin,Organizer")]
         public async Task<IActionResult> Delete(int? id)
         {
@@ -1077,6 +1107,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Elections/Delete/5
+        // Thực hiện xóa kỳ bầu cử chưa phát sinh phiếu và ghi nhận vào nhật ký kiểm toán
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Admin,Organizer")]
@@ -1122,6 +1153,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Elections/VerifyReceipt?code=...
+        // Trang công khai tra cứu & xác minh mã biên nhận 32 ký tự (không tiết lộ ứng viên đã chọn)
         [HttpGet]
         [AllowAnonymous]
         public async Task<IActionResult> VerifyReceipt(string? code)
@@ -1131,11 +1163,17 @@ namespace Quanlyvatochucbaucu.Controllers
                 QueryCode = code?.Trim()
             };
 
+            // Nếu người dùng bấm Kiểm tra khi bỏ trống ô mã -> hiển thị cảnh báo nhắc nhập mã
             if (string.IsNullOrWhiteSpace(model.QueryCode))
             {
+                if (Request.Query.ContainsKey("code"))
+                {
+                    ViewBag.ValidationError = "Vui lòng nhập mã biên nhận điện tử (32 ký tự) trước khi kiểm tra.";
+                }
                 return View(model);
             }
 
+            // Chuẩn hóa sang chữ in hoa để tra cứu không phân biệt hoa/thường
             model.Searched = true;
             var normalized = model.QueryCode.Trim().ToUpperInvariant();
 
@@ -1151,6 +1189,7 @@ namespace Quanlyvatochucbaucu.Controllers
                 return View(model);
             }
 
+            // Đổ thông tin xác thực: tên kỳ, giờ bầu (UTC+7) và định danh cử tri đã che bớt ký tự
             model.Found = true;
             model.ReceiptCode = turnout.ReceiptCode;
             model.ElectionId = turnout.ElectionId;
@@ -1163,6 +1202,7 @@ namespace Quanlyvatochucbaucu.Controllers
             return View(model);
         }
 
+        // Che bớt email hoặc CCCD trước khi hiển thị công khai trên trang tra cứu biên nhận (VD: vo***@voting.local)
         private static string MaskEmailOrId(string? raw)
         {
             if (string.IsNullOrWhiteSpace(raw)) return "Ẩn danh";
@@ -1179,6 +1219,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Elections/ExportResultsCsv/5
+        // Xuất biên bản kiểm phiếu ra file CSV UTF-8 (có BOM để Excel đọc đúng tiếng Việt, chỉ cho tải khi đã đóng hoặc là Admin/Owner)
         [HttpGet]
         [AllowAnonymous]
         public async Task<IActionResult> ExportResultsCsv(int id)
@@ -1221,6 +1262,7 @@ namespace Quanlyvatochucbaucu.Controllers
                 .ToDictionary(g => g.Key, g => g.Count());
             int totalVotes = election.AnonymousVotes.Count;
 
+            // Ngăn chặn CSV Formula Injection (thêm dấu ' nếu chuỗi bắt đầu bằng =, +, -, @)
             static string CsvEscape(string? val)
             {
                 var s = val ?? string.Empty;
@@ -1269,6 +1311,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: Elections/PrintReport/5
+        // Trang hiển thị Biên bản kiểm phiếu dạng chuẩn để in hoặc lưu PDF
         [HttpGet]
         [AllowAnonymous]
         public async Task<IActionResult> PrintReport(int id)
@@ -1335,6 +1378,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // POST: Elections/CompareCandidates
+        // API AJAX gọi Gemini AI đối chiếu song song 2 ứng cử viên khác nhau (chống CSRF + giới hạn 20 lượt/phút/IP)
         [HttpPost]
         [AllowAnonymous]
         [ValidateAntiForgeryToken]

@@ -9,7 +9,7 @@
         <div class="card border-0 shadow-sm rounded-4 overflow-hidden bg-white mb-4">
             <div class="p-4 text-white" style="background: linear-gradient(135deg, #0f172a 0%, #1e3c72 60%, #2563eb 100%);">
                 <div class="d-flex align-items-center gap-3">
-                    <span class="p-3 rounded-4 bg-white bg-opacity-15">
+                    <span class="p-3 rounded-4 vp-glass-surface">
                         <i class="bi bi-qr-code-scan fs-2 text-warning"></i>
                     </span>
                     <div>
@@ -23,16 +23,23 @@
             </div>
 
             <div class="card-body p-4 p-md-5">
-                <form asp-action="VerifyReceipt" method="get" class="mb-4">
-                    <label for="receiptInput" class="form-label fw-semibold text-dark">Mã biên nhận điện tử (`ReceiptCode`)</label>
+                @{
+                    string? validationError = ViewBag.ValidationError as string;
+                }
+                <form id="verifyReceiptForm" asp-action="VerifyReceipt" method="get" class="mb-4" novalidate>
+                    <label for="receiptInput" class="form-label fw-semibold text-dark">Mã biên nhận điện tử</label>
                     <div class="input-group input-group-lg">
                         <span class="input-group-text bg-light text-primary"><i class="bi bi-receipt-cutoff"></i></span>
                         <input type="text" id="receiptInput" name="code" value="@Model.QueryCode"
-                               class="form-control font-monospace"
-                               placeholder="Ví dụ: 8F3A9C1D4E2B..." required />
-                        <button type="submit" class="btn btn-primary px-4 fw-semibold">
+                               class="form-control font-monospace @(!string.IsNullOrEmpty(validationError) ? "is-invalid" : "")"
+                               placeholder="Ví dụ: 8F3A9C1D4E2B..." autocomplete="off" />
+                        <button type="submit" class="btn btn-primary px-4 fw-semibold text-nowrap">
                             <i class="bi bi-search me-1"></i> Kiểm tra
                         </button>
+                    </div>
+                    <div id="receiptValidationError" class="alert alert-warning border-0 py-2 px-3 small mt-2 mb-0 d-flex align-items-center gap-2 @(string.IsNullOrEmpty(validationError) ? "d-none" : "")" role="alert">
+                        <i class="bi bi-exclamation-circle-fill"></i>
+                        <span>@(validationError ?? "Vui lòng nhập mã biên nhận điện tử (32 ký tự) trước khi kiểm tra.")</span>
                     </div>
                     <div class="form-text">Không phân biệt chữ hoa / chữ thường.</div>
                 </form>
@@ -106,3 +113,31 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const form = document.getElementById("verifyReceiptForm");
+            const input = document.getElementById("receiptInput");
+            const errBox = document.getElementById("receiptValidationError");
+            if (!form || !input || !errBox) return;
+
+            form.addEventListener("submit", function (e) {
+                const val = input.value.trim();
+                if (!val) {
+                    e.preventDefault();
+                    input.classList.add("is-invalid");
+                    errBox.classList.remove("d-none");
+                    input.focus();
+                }
+            });
+
+            input.addEventListener("input", function () {
+                if (input.value.trim()) {
+                    input.classList.remove("is-invalid");
+                    errBox.classList.add("d-none");
+                }
+            });
+        })();
+    </script>
+}

@@ -24,6 +24,7 @@ namespace Quanlyvatochucbaucu.Controllers
         }
 
         // GET: /Account/Login hoặc /login
+        // Hiển thị trang Đăng nhập (nếu đã đăng nhập rồi thì chuyển về Trang chủ)
         [HttpGet]
         [Route("Account/Login")]
         [Route("login")]
@@ -76,12 +77,14 @@ namespace Quanlyvatochucbaucu.Controllers
 
                 if (user != null)
                 {
+                    // Chặn đăng nhập nếu tài khoản đã bị Admin tạm khóa
                     if (!user.IsActive)
                     {
                         ModelState.AddModelError(string.Empty, "Tài khoản của bạn đã bị Quản trị viên tạm khóa.");
                         return View(model);
                     }
 
+                    // Kiểm tra mật khẩu và tạo Cookie đăng nhập bằng ASP.NET Core Identity
                     var result = await _signInManager.PasswordSignInAsync(
                         user.UserName!, 
                         model.Password, 
@@ -90,12 +93,14 @@ namespace Quanlyvatochucbaucu.Controllers
 
                     if (result.Succeeded)
                     {
+                        // Lấy vai trò cao nhất của người dùng để hiển thị lời chào phù hợp
                         var roles = await _userManager.GetRolesAsync(user);
                         var roleName = roles.Contains("Admin") ? "Quản trị viên"
                                      : roles.Contains("Organizer") ? "Người tổ chức (Organizer)"
                                      : "Cử tri";
                         TempData["SuccessMessage"] = $"Đăng nhập thành công! Chào mừng {roleName} {user.FullName}.";
 
+                        // Chỉ chuyển hướng tới URL nội bộ (chống tấn công Open Redirect)
                         if (Url.IsLocalUrl(returnUrl))
                         {
                             return Redirect(returnUrl);
@@ -137,6 +142,7 @@ namespace Quanlyvatochucbaucu.Controllers
                     TempData["ErrorMessage"] = "Tài khoản này hiện đang bị khóa.";
                     return RedirectToAction("Login");
                 }
+                // Xóa Session cũ (bao gồm các khóa phòng phiếu Private của tài khoản trước) rồi đăng nhập nhanh
                 HttpContext.Session.Clear();
                 await _signInManager.SignInAsync(user, isPersistent: false);
                 TempData["SuccessMessage"] = $"Đã đăng nhập nhanh với tài khoản {user.FullName} ({email})!";
@@ -178,6 +184,7 @@ namespace Quanlyvatochucbaucu.Controllers
 
             if (ModelState.IsValid)
             {
+                // Kiểm tra trùng Email
                 var normalizedEmail = model.Email.Trim();
                 var existingUser = await _userManager.FindByEmailAsync(normalizedEmail);
                 if (existingUser != null)
@@ -186,6 +193,7 @@ namespace Quanlyvatochucbaucu.Controllers
                     return View(model);
                 }
 
+                // Kiểm tra trùng CCCD / Mã định danh (mỗi công dân chỉ được có 1 tài khoản để chống bầu trùng)
                 var normalizedCitizenId = model.CitizenId.Trim().ToUpperInvariant();
                 var duplicateCitizenId = await _userManager.Users.AnyAsync(u => u.CitizenId == normalizedCitizenId);
                 if (duplicateCitizenId)
@@ -194,6 +202,7 @@ namespace Quanlyvatochucbaucu.Controllers
                     return View(model);
                 }
 
+                // Tạo đối tượng tài khoản mới ở trạng thái chưa xác minh (IsVerified = false)
                 var user = new ApplicationUser
                 {
                     UserName = normalizedEmail,
@@ -247,12 +256,14 @@ namespace Quanlyvatochucbaucu.Controllers
         [Route("logout")]
         public async Task<IActionResult> Logout()
         {
+            // Xóa toàn bộ Session (khóa phòng Private) và Cookie đăng nhập
             HttpContext.Session.Clear();
             await _signInManager.SignOutAsync();
             TempData["SuccessMessage"] = "Bạn đã đăng xuất khỏi hệ thống thành công.";
             return RedirectToAction("Index", "Home");
         }
 
+        // Trang Hồ sơ cá nhân: hiển thị thông tin cử tri, vai trò và lịch sử các biên nhận đã bỏ phiếu
         [HttpGet]
         [Authorize]
         [Route("Account/Profile")]
@@ -265,6 +276,7 @@ namespace Quanlyvatochucbaucu.Controllers
             return View(model);
         }
 
+        // Xử lý đổi mật khẩu cá nhân của người dùng đang đăng nhập
         [HttpPost]
         [Authorize]
         [ValidateAntiForgeryToken]
@@ -291,11 +303,13 @@ namespace Quanlyvatochucbaucu.Controllers
                 return View("Profile", await BuildProfileViewModelAsync(user));
             }
 
+            // Làm mới Cookie đăng nhập sau khi đổi mật khẩu để người dùng không bị đăng xuất đột ngột
             await _signInManager.RefreshSignInAsync(user);
             TempData["SuccessMessage"] = "Đổi mật khẩu cá nhân thành công!";
             return RedirectToAction(nameof(Profile));
         }
 
+        // Gom dữ liệu hồ sơ cá nhân + danh sách biên nhận đã bỏ phiếu (không hiển thị ứng viên đã bầu để giữ kín phiếu)
         private async Task<ProfileViewModel> BuildProfileViewModelAsync(ApplicationUser user)
         {
             var roles = await _userManager.GetRolesAsync(user);
@@ -328,6 +342,7 @@ namespace Quanlyvatochucbaucu.Controllers
             };
         }
 
+        // Trang báo lỗi 403 khi người dùng truy cập chức năng vượt quá quyền hạn
         [HttpGet]
         [Route("Account/AccessDenied")]
         public IActionResult AccessDenied()

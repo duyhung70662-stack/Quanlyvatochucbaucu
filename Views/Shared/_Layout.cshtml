@@ -49,6 +49,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Hệ Thống Quản Lý & Tổ Chức Bầu Cử</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <link rel="alternate icon" href="~/favicon.ico" />
     <script>
         (function () {
             try {
@@ -84,26 +86,24 @@
             letter-spacing: -0.01em;
         }
         .navbar-custom {
-            background: rgba(255, 255, 255, 0.88);
+            background: rgba(255, 255, 255, 0.92);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
             box-shadow: 0 2px 14px rgba(15, 23, 42, 0.06);
             border-bottom: 1px solid rgba(226, 232, 240, 0.9);
-            position: sticky;
-            top: 0;
-            z-index: 1030;
         }
         .navbar-brand {
             font-weight: 800;
             color: #1e3c72 !important;
             letter-spacing: -0.4px;
+            white-space: nowrap;
         }
         .navbar-custom .navbar-nav .nav-link {
             font-weight: 500;
-            font-size: 0.92rem;
+            font-size: 0.9rem;
             white-space: nowrap;
             color: #475569 !important;
-            padding: 0.45rem 0.68rem !important;
+            padding: 0.42rem 0.6rem !important;
             border-radius: 8px;
             transition: all 0.2s ease;
         }
@@ -150,15 +150,15 @@
 </head>
 <body>
     <header class="sticky-top" style="z-index: 1030;">
-        <nav class="navbar navbar-expand-lg navbar-custom py-2">
-            <div class="container">
-                <a class="navbar-brand d-flex align-items-center gap-2" asp-area="" asp-controller="Home" asp-action="Index">
-                    <span class="d-inline-flex p-2 bg-primary text-white rounded-3">
+        <nav class="navbar navbar-expand-xl navbar-custom py-2">
+            <div class="container-xxl">
+                <a class="navbar-brand d-flex align-items-center gap-2 text-start" asp-area="" asp-controller="Home" asp-action="Index">
+                    <span class="d-inline-flex p-2 bg-primary text-white rounded-3 flex-shrink-0">
                         <i class="bi bi-box-seam-fill fs-5"></i>
                     </span>
                     <span>
                         <span class="d-block lh-1 fs-5">VOTE PORTAL</span>
-                        <small class="text-muted fw-normal fs-7" style="font-size: 0.75rem;">Hệ thống Bầu cử &amp; Trưng cầu</small>
+                        <small class="text-muted fw-normal d-none d-sm-block d-xl-none d-xxl-block" style="font-size: 0.72rem;">Hệ thống Bầu cử &amp; Trưng cầu</small>
                     </span>
                 </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar"
@@ -166,7 +166,7 @@
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="mainNavbar">
-                    <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3 gap-1">
+                    <ul class="navbar-nav me-auto mb-2 mb-xl-0 ms-xl-2 gap-1">
                         <li class="nav-item">
                             <a class="nav-link @(isHomePage ? "active" : "")"
                                asp-area="" asp-controller="Home" asp-action="Index">
@@ -215,8 +215,8 @@
                             </li>
                         }
                     </ul>
-                    <div class="d-flex align-items-center gap-2">
-                        <button type="button" id="themeToggleBtn" class="btn btn-light btn-sm rounded-circle border d-flex align-items-center justify-content-center"
+                    <div class="navbar-actions d-flex flex-wrap align-items-center gap-2 pt-2 pt-xl-0 mt-2 mt-xl-0 border-top border-xl-0">
+                        <button type="button" id="themeToggleBtn" class="btn btn-light btn-sm rounded-circle border d-flex align-items-center justify-content-center flex-shrink-0"
                                 style="width: 34px; height: 34px;" title="Chuyển chế độ Sáng / Tối" aria-label="Chuyển giao diện sáng tối">
                             <i id="themeToggleIcon" class="bi bi-moon-stars-fill text-primary"></i>
                         </button>

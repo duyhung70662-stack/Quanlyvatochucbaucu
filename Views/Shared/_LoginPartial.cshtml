@@ -3,17 +3,17 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
 
-<ul class="navbar-nav align-items-center">
+<ul class="navbar-nav flex-row flex-wrap align-items-center gap-2">
 @if (SignInManager.IsSignedIn(User))
 {
     var currentUser = await UserManager.GetUserAsync(User);
     var displayName = !string.IsNullOrEmpty(currentUser?.FullName) ? currentUser.FullName : User.Identity?.Name;
     var isAdmin = User.IsInRole("Admin");
 
-    <li class="nav-item me-2">
-        <a asp-controller="Account" asp-action="Profile" class="nav-link text-dark d-flex align-items-center gap-1 py-1" title="Hồ sơ cá nhân, lịch sử biên nhận & đổi mật khẩu">
-            <i class="bi bi-person-circle fs-5 text-primary"></i>
-            <span class="fw-semibold">@displayName</span>
+    <li class="nav-item">
+        <a asp-controller="Account" asp-action="Profile" class="nav-link text-dark d-flex align-items-center gap-1 py-1 px-2" title="Hồ sơ cá nhân, lịch sử biên nhận & đổi mật khẩu">
+            <i class="bi bi-person-circle fs-5 text-primary flex-shrink-0"></i>
+            <span class="fw-semibold text-truncate navbar-user-name">@displayName</span>
             @if (isAdmin)
             {
                 <span class="badge bg-danger ms-1">Quản trị viên</span>
@@ -40,7 +40,7 @@
 }
 else
 {
-    <li class="nav-item me-2">
+    <li class="nav-item">
         <a class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1 text-nowrap" asp-controller="Account" asp-action="Register">
             <i class="bi bi-person-plus"></i> Đăng ký Cử tri
         </a>

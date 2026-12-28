@@ -27,6 +27,7 @@ namespace Quanlyvatochucbaucu.Services
             CancellationToken ct = default);
     }
 
+    // Dịch vụ tích hợp Gemini AI: đọc PDF hồ sơ, tóm tắt tiểu sử trung lập, so sánh 2 ứng viên và chatbot hỗ trợ
     public class AiBiographyService : IAiBiographyService
     {
         private readonly HttpClient _httpClient;
@@ -48,6 +49,7 @@ namespace Quanlyvatochucbaucu.Services
             _logger = logger;
         }
 
+        // Bước 1: Dùng thư viện PdfPig đọc lần lượt từng trang file PDF hồ sơ ứng viên để rút trích văn bản
         public (string? ExtractedText, string? Error) ExtractTextFromPdf(Stream pdfStream)
         {
             try
@@ -63,12 +65,14 @@ namespace Quanlyvatochucbaucu.Services
                     }
                 }
 
+                // Nếu file là ảnh scan hoặc rỗng -> không lấy được chữ
                 var extracted = sb.ToString().Trim();
                 if (string.IsNullOrWhiteSpace(extracted))
                 {
                     return (null, "Không trích xuất được văn bản từ file PDF (file có thể là ảnh scan hoặc rỗng).");
                 }
 
+                // Giới hạn tối đa 15.000 ký tự để tránh quá tải token khi gửi sang AI
                 if (extracted.Length > 15000)
                 {
                     extracted = extracted[..15000];
@@ -83,6 +87,7 @@ namespace Quanlyvatochucbaucu.Services
             }
         }
 
+        // Gửi hồ sơ gốc sang Gemini kèm System Prompt bắt buộc trung lập để nhận 3 gạch đầu dòng tóm tắt lưu vào DB
         public async Task<(string? Summary, string? Error)> SummarizeBiographyAsync(
             string fullName,
             string? organization,
@@ -122,6 +127,7 @@ namespace Quanlyvatochucbaucu.Services
                 return (null, error ?? "AI không trả về nội dung tóm tắt.");
             }
 
+            // Chuẩn hóa ký tự đầu dòng (*, • -> -) và giữ tối đa 3 gạch đầu dòng súc tích
             var cleanedLines = text
                 .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(l => l.StartsWith("* ") ? "- " + l[2..] : (l.StartsWith("• ") ? "- " + l[2..] : l))
@@ -133,13 +139,16 @@ namespace Quanlyvatochucbaucu.Services
             return (finalSummary, null);
         }
 
+        // So sánh khách quan 2 ứng cử viên và trả về bảng HTML 2 cột (có lưu cache 30 phút để tiết kiệm quota AI)
         public async Task<(string? HtmlTable, string? Error)> CompareCandidatesAsync(
             Candidate first,
             Candidate second,
             CancellationToken ct = default)
         {
+            // Sắp xếp cố định theo thứ tự tranh cử để khóa cache không bị lặp khi chọn ngược (A,B vs B,A)
             var (c1, c2) = first.DisplayOrder <= second.DisplayOrder ? (first, second) : (second, first);
 
+            // Kiểm tra MemoryCache trước: nếu đã so sánh cặp ứng viên này với cùng nội dung hồ sơ thì trả về ngay
             string cacheKey = $"ai_compare_{c1.Id}_{c2.Id}_{(c1.AiSummary ?? c1.Biography)?.GetHashCode()}_{(c2.AiSummary ?? c2.Biography)?.GetHashCode()}";
             if (_cache.TryGetValue(cacheKey, out string? cachedHtml) && !string.IsNullOrEmpty(cachedHtml))
             {
@@ -176,6 +185,7 @@ namespace Quanlyvatochucbaucu.Services
 
             try
             {
+                // Xóa khung markdown ```json nếu AI trả về kèm fence rồi phân tích JSON thành bảng HTML (mã hóa HtmlEncode chống XSS)
                 var cleanedJson = StripMarkdownCodeFence(jsonText);
                 using var doc = JsonDocument.Parse(cleanedJson);
                 if (!doc.RootElement.TryGetProperty("rows", out var rowsElem) || rowsElem.ValueKind != JsonValueKind.Array)
@@ -217,6 +227,7 @@ namespace Quanlyvatochucbaucu.Services
                     html.AppendLine($"<div class=\"alert alert-light border mt-3 mb-0 small text-muted\"><i class=\"bi bi-info-circle me-1\"></i>{WebUtility.HtmlEncode(noteElem.GetString())}</div>");
                 }
 
+                // Lưu bảng HTML đã tạo vào cache trong 30 phút
                 var finalHtml = html.ToString();
                 _cache.Set(cacheKey, finalHtml, TimeSpan.FromMinutes(30));
                 return (finalHtml, null);
@@ -228,6 +239,7 @@ namespace Quanlyvatochucbaucu.Services
             }
         }
 
+        // Xử lý hội thoại với Chatbot trợ lý nổi: kèm ngữ cảnh hệ thống và giữ tối đa 8 lượt chat gần nhất
         public async Task<(string? Reply, string? Error)> ChatAsync(
             string userMessage,
             IReadOnlyList<(string Role, string Text)>? history,
@@ -290,6 +302,7 @@ namespace Quanlyvatochucbaucu.Services
             return SendGeminiAsync(systemPrompt, contents, expectJson, temperature: 0.2, ct);
         }
 
+        // Đọc API Key (từ appsettings/User Secrets hoặc biến môi trường) và gửi HTTP POST tới Gemini API
         private async Task<(string? Text, string? Error)> SendGeminiAsync(
             string systemPrompt,
             object contents,
@@ -347,6 +360,7 @@ namespace Quanlyvatochucbaucu.Services
                     return (null, $"Dịch vụ AI tạm thời không phản hồi (mã {(int)resp.StatusCode}). Vui lòng thử lại sau.");
                 }
 
+                // Bỏ qua các phần suy luận nội bộ (thought=true) và chỉ ghép văn bản trả lời cuối cùng
                 using var doc = JsonDocument.Parse(raw);
                 if (doc.RootElement.TryGetProperty("candidates", out var candidates) && candidates.GetArrayLength() > 0)
                 {
@@ -383,6 +397,7 @@ namespace Quanlyvatochucbaucu.Services
             }
         }
 
+        // Loại bỏ dấu ``` ở đầu và cuối chuỗi JSON/văn bản do AI bọc markdown
         private static string StripMarkdownCodeFence(string input)
         {
             var s = input.Trim();

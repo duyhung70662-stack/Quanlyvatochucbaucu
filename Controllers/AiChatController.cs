@@ -30,12 +30,14 @@ namespace Quanlyvatochucbaucu.Controllers
             _aiService = aiService;
         }
 
+        // API POST /api/ai/chat: tiếp nhận câu hỏi từ nút chat AI nổi (có chống CSRF và giới hạn 20 lượt/phút/IP)
         [HttpPost("chat")]
         [AllowAnonymous]
         [ValidateAntiForgeryToken]
         [EnableRateLimiting("StrictEndpointPolicy")]
         public async Task<IActionResult> Chat([FromBody] AiChatRequest? request, CancellationToken ct)
         {
+            // Kiểm tra nội dung câu hỏi và cắt ngắn nếu vượt quá 1.000 ký tự
             if (request == null || string.IsNullOrWhiteSpace(request.Message))
             {
                 return BadRequest(new { success = false, message = "Vui lòng nhập nội dung câu hỏi." });
@@ -47,6 +49,7 @@ namespace Quanlyvatochucbaucu.Controllers
                 message = message[..1000];
             }
 
+            // Đồng bộ trạng thái bầu cử và xác định vai trò người hỏi để chỉ cung cấp ngữ cảnh được phép xem
             await _lifecycleService.SyncStatusesAsync();
 
             ApplicationUser? currentUser = null;
@@ -76,6 +79,7 @@ namespace Quanlyvatochucbaucu.Controllers
             }
             ctxBuilder.AppendLine("Danh sách kỳ bầu cử người dùng này được phép xem:");
 
+            // Lọc từng kỳ bầu cử: tuyệt đối không đưa thông tin kỳ Private chưa được phép/chưa mở khóa Passcode cho AI
             int accessibleCount = 0;
             foreach (var e in elections)
             {
@@ -122,6 +126,7 @@ namespace Quanlyvatochucbaucu.Controllers
                 ctxBuilder.AppendLine("- Hiện không có kỳ bầu cử nào khả dụng cho tài khoản này.");
             }
 
+            // Chuẩn hóa lịch sử hội thoại (mỗi tin tối đa 600 ký tự) rồi gửi sang dịch vụ Gemini AI
             var historyPairs = request.History?
                 .Select(h =>
                 {

@@ -777,17 +777,20 @@
                         <span class="text-muted"><i class="bi bi-check2-all me-1"></i> Lượt cử tri đã bầu:</span>
                         <span id="sidebar-turnout-count" class="fw-semibold text-success">@Model.VoterTurnouts.Count</span>
                     </li>
-                    <li class="list-group-item d-flex justify-content-between px-0">
-                        <span class="text-muted"><i class="bi bi-lock me-1"></i> Chỉnh sửa ứng viên:</span>
-                        @if (isCandidateLocked)
-                        {
-                            <span class="badge bg-danger-subtle text-danger">Đã khóa</span>
-                        }
-                        else
-                        {
-                            <span class="badge bg-success-subtle text-success">Đang mở</span>
-                        }
-                    </li>
+                    @if (User.IsInRole("Admin") || isOwnerOrganizer)
+                    {
+                        <li class="list-group-item d-flex justify-content-between px-0">
+                            <span class="text-muted"><i class="bi bi-lock me-1"></i> Chỉnh sửa ứng viên:</span>
+                            @if (isCandidateLocked)
+                            {
+                                <span class="badge bg-danger-subtle text-danger">Đã khóa</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success-subtle text-success">Đang mở</span>
+                            }
+                        </li>
+                    }
                 </ul>
             </div>
         </div>

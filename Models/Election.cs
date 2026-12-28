@@ -92,6 +92,7 @@ namespace Quanlyvatochucbaucu.Models
         /// </summary>
         public ElectionStatus ComputeLifecycleStatus(DateTime? referenceTime = null)
         {
+            // Chưa được Admin duyệt (Draft / PendingApproval / Rejected) -> luôn ở trạng thái nháp
             if (ApprovalStatus != ElectionApprovalStatus.Approved)
             {
                 return ElectionStatus.Draft;
@@ -99,30 +100,37 @@ namespace Quanlyvatochucbaucu.Models
 
             var now = referenceTime ?? VietnamTime.Now;
 
+            // Quá thời gian kết thúc -> tự động đóng kỳ bầu cử
             if (now >= EndDate)
             {
                 return ElectionStatus.Closed;
             }
 
+            // Giữ nguyên trạng thái Tạm dừng nếu Admin chủ động bấm tạm dừng trước giờ kết thúc
             if (Status == ElectionStatus.Paused)
             {
                 return ElectionStatus.Paused;
             }
 
+            // Chưa tới giờ bắt đầu -> vẫn coi là Chưa bắt đầu (Draft)
             if (now < StartDate)
             {
                 return ElectionStatus.Draft;
             }
 
+            // Trong khung giờ StartDate..EndDate và đã duyệt -> Đang mở bỏ phiếu (Active)
             return ElectionStatus.Active;
         }
 
+        // Thuộc tính chỉ đọc (không lưu thành cột DB): trạng thái thực tế tính theo giờ Việt Nam hiện tại
         [NotMapped]
         public ElectionStatus EffectiveStatus => ComputeLifecycleStatus();
 
+        // Ẩn số phiếu chi tiết khỏi cử tri nếu bật cờ ẩn kết quả và kỳ bầu cử chưa kết thúc
         [NotMapped]
         public bool ShouldHideResultsFromVoters => HideLiveResultsUntilClosed && EffectiveStatus != ElectionStatus.Closed;
 
+        // Cờ xác định hòm phiếu hiện có đang mở để tiếp nhận lá phiếu hay không
         [NotMapped]
         public bool IsVotingOpen
         {
